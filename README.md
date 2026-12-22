@@ -4,15 +4,15 @@ A reusable, human-governed framework for planning and orchestrating software dev
 
 ## Project status
 
-**Foundation / specification stage.** This repository currently defines the framework's concepts, contracts, reusable workflows, and skills. It does not implement a standalone agent runtime or replace LoopForge.
+**Foundation / specification stage.** This repository defines framework concepts, contracts, reusable workflows, and canonical skills. It does not implement a standalone agent runtime or replace LoopForge.
 
 ## Design principles
 
 1. **Human-owned planning:** the user owns requirement discovery, brainstorming, solution design, task decomposition, and approval.
 2. **Orchestrate approved work only:** the orchestrator manages dependencies, context handoff, executor allocation, execution, and verification after approval.
 3. **Reuse existing infrastructure:** prefer LoopForge for workflow execution, agents, sessions, workspaces, logs, artifacts, and approvals. Build adapters or missing policy logic only.
-4. **Runtime independence:** task definitions describe capabilities and outcomes, not a hard-coded executor such as OpenCode or Codex.
-5. **Adaptive task granularity:** split work when deliverables, ownership, context, risk, or parallelism justify independent tasks. Keep small operations as steps.
+4. **Runtime independence:** task definitions describe capabilities and outcomes, not a hard-coded executor.
+5. **Adaptive task granularity:** split work only when deliverables, ownership, context, risk, or parallelism justify independent tasks. Keep small operations as steps.
 6. **Dynamic allocation:** choose an available executor profile from required capabilities and operational constraints.
 7. **Risk-based verification:** scale evidence and review to impact, probability, and uncertainty.
 8. **Git-backed knowledge:** requirements, task specifications, decisions, project constraints, and reusable skills are versioned.
@@ -21,16 +21,30 @@ A reusable, human-governed framework for planning and orchestrating software dev
 
 ## Repository map
 
-```text
-specifications/
-  architecture/       Framework architecture and policy specifications
-  schemas/            Machine-readable contracts
-workflow-templates/   Reusable workflow definitions, independent of task instances
-skills/
-  global/             Cross-project planning, engineering, and verification skills
-  adapters/           Runtime/platform-specific integration guidance
-templates/            Starter artifacts for projects and tasks
-```
+- specifications/architecture: framework architecture, skill governance, selection, and policy.
+- specifications/schemas: machine-readable task, context, execution, and skill contracts.
+- workflow-templates: reusable workflows, independent of task instances.
+- skills/global: framework-owned canonical skills.
+- skills/adapters: runtime/platform-specific integration guidance.
+- skills/registry.yaml: skill metadata and discovery index.
+- templates: canonical durable artifact templates.
+
+## Skill system
+
+The framework uses **canonical skills**, not wholesale upstream skill installations. External sources inform framework-owned procedures; they do not override framework rules.
+
+- Always-on core skills: framework operating contract, skill selection, context engineering, and minimal implementation.
+- Specialized skills load conditionally from task intent and lifecycle phase.
+- Skill metadata declares triggers, exclusions, prerequisites, outputs, conflicts, context cost, and source provenance.
+- The framework does not require slash commands such as upstream grilling commands. The agent should automatically load the canonical brainstorming/solution-design skill when the request matches.
+- Upstream command workflows, subagent orchestration, and microtask breakdown are not inherited when they conflict with human approval, LoopForge orchestration, framework task granularity, or artifact contracts.
+- Durable requirement briefs, ADRs, tasks, context packages, and handoffs must use framework templates and schemas.
+
+See:
+- [Skill governance](specifications/architecture/skill-governance.md)
+- [Skill selection](specifications/architecture/skill-selection.md)
+- [Skill source map](specifications/architecture/skill-source-map.md)
+- [Skill registry](skills/registry.yaml)
 
 ## Core concepts
 
@@ -46,20 +60,19 @@ templates/            Starter artifacts for projects and tasks
 
 ## Initial integration target
 
-LoopForge is the preferred execution backbone. OpenCode through the existing 9Router configuration is the first verified executor integration. Codex integration remains pending a version- and environment-specific validation; it must not be treated as production-ready until verified.
+LoopForge is the preferred execution backbone. OpenCode through the existing 9Router configuration is the first verified executor integration. Codex integration remains pending version- and environment-specific validation.
 
 ## Governance boundary
 
 The framework must not autonomously change approved scope, acceptance criteria, architecture decisions, or task decomposition. Any material change is proposed for human approval before execution continues.
 
-## Status and roadmap
+## Roadmap
 
-See [CHANGELOG.md](CHANGELOG.md) and the architecture specifications. The initial milestones are:
-
-1. Establish specifications, schemas, templates, and reusable skills.
+1. Establish specifications, schemas, templates, and canonical skills.
 2. Audit the installed LoopForge version and implement a minimal adapter.
 3. Add capability-based allocation and context compilation.
 4. Add risk-based verification, evidence collection, and recovery.
+5. Validate the skill system against a demo project only after the canonical library and selection rules are sufficiently stable.
 
 ## Contributing
 
