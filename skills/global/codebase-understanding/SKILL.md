@@ -5,7 +5,7 @@ category: implementation
 purpose: Build a targeted, evidence-backed understanding of relevant code structure and change impact before implementation.
 triggers: [unfamiliar-codebase, cross-module-change, unclear-call-path, impact-analysis]
 exclusions: [trivial-local-change-with-known-implementation]
-prerequisites: [approved-task]
+prerequisites: [condition:approved-task]
 outputs: [relevant-source-map, dependency-paths, impact-assessment]
 conflicts: []
 context:
