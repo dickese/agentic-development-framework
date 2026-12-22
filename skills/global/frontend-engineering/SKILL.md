@@ -5,7 +5,7 @@ category: frontend
 purpose: Implement production-quality frontend behavior and interfaces consistent with project architecture and design constraints.
 triggers: [frontend-feature, component-change, page-change, client-state-or-interaction]
 exclusions: [backend-only, infrastructure-only]
-prerequisites: [approved-task, ui-ux-design]
+prerequisites: [condition:approved-task, skill:ui-ux-design]
 outputs: [frontend-implementation, interaction-evidence]
 conflicts: []
 context:
