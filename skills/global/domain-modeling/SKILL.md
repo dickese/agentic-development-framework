@@ -5,7 +5,7 @@ category: discovery
 purpose: Establish a precise, consistent domain vocabulary and model the important concepts, states, invariants, and relationships.
 triggers: [domain-terms-ambiguous, business-rules-complex, cross-module-domain-change]
 exclusions: [simple-technical-change-with-no-domain-impact]
-prerequisites: [requirement-discovery]
+prerequisites: [skill:requirement-discovery]
 outputs: [domain-model, glossary-proposals, domain-invariants]
 conflicts: []
 context:
