@@ -44,6 +44,8 @@ See:
 - [Skill governance](specifications/architecture/skill-governance.md)
 - [Skill selection](specifications/architecture/skill-selection.md)
 - [Skill source map](specifications/architecture/skill-source-map.md)
+- [Upstream source audit](specifications/architecture/upstream-skill-source-audit.md)
+- [Skill selection acceptance cases](specifications/tests/skill-selection-cases.yaml)
 - [Skill registry](skills/registry.yaml)
 
 ## Core concepts
