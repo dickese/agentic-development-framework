@@ -5,7 +5,7 @@ category: implementation
 purpose: Improve internal structure while preserving externally observable behavior and approved scope.
 triggers: [approved-refactor, complexity-reduction, duplication-removal, maintainability-change]
 exclusions: [feature-work-disguised-as-refactor]
-prerequisites: [approved-task, codebase-understanding]
+prerequisites: [condition:approved-task, skill:codebase-understanding]
 outputs: [refactored-code, behavior-preservation-evidence]
 conflicts: []
 context:
