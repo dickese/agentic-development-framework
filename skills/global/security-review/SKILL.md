@@ -14,7 +14,7 @@ context:
 sources:
   - repo: https://github.com/addyosmani/agent-skills
     concepts: [security-and-hardening, input-validation, least-privilege]
-  - repo: https://github.com/affaan-m/everything-claude-code
+  - repo: https://github.com/affaan-m/ECC
     concepts: [security-scanning, security-rules]
 ---
 
