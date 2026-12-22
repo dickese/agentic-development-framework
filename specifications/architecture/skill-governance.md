@@ -45,7 +45,7 @@ A task is an independently acceptable deliverable. Phases and steps are used for
 The human owns requirement decisions, solution direction, architecture decisions, task decomposition, scope, and approval. Skills can interrogate, challenge, research, and recommend; they cannot silently approve or dispatch work. Upstream subagent orchestration must not compete with LoopForge/framework orchestration.
 
 ## Context discipline
-Every selected skill declares purpose, triggers, exclusions, dependencies, outputs, estimated context cost, and provenance. The context compiler includes a short skill manifest plus only selected skill bodies. Long references are fetched on demand. Record selected skill IDs and versions in the execution attempt manifest.
+Every selected skill declares purpose, triggers, exclusions, dependencies, outputs, estimated context cost, and provenance. Prerequisites use `skill:<id>` for a registered skill dependency and `condition:<name>` for a task/runtime precondition; these two kinds must never be conflated. The context compiler includes a short skill manifest plus only selected skill bodies. Long references are fetched on demand. Record selected skill IDs and versions in the execution attempt manifest.
 
 ## Change control
 Changes to canonical skills require a clear gap or conflict, updated metadata and registry entries, source attribution and license review, overlap/contradiction/template-compliance checks, and a changelog entry when behavior or contracts change.
