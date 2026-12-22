@@ -23,8 +23,8 @@ sources:
 1. Turn the uncertainty into a concrete question that could change a design or implementation decision.
 2. Before building a utility or adding a dependency/integration, check the existing project first, then relevant package registries, MCP/tool catalogues, official documentation, and maintained repositories as appropriate.
 3. Prefer official documentation, standards, source code, release notes, and maintainer statements.
-3. Verify the relevant version, platform, runtime, and date. Avoid applying current documentation to an older installed version without checking.
-4. Cross-check important claims and distinguish documented facts, observed behavior, inference, and recommendation.
+4. Verify the relevant version, platform, runtime, and date. Avoid applying current documentation to an older installed version without checking.
+5. Cross-check important claims and distinguish documented facts, observed behavior, inference, and recommendation.
 6. Compare viable options against project constraints, functionality fit, maintenance activity, license, dependency footprint, compatibility, security, and operational burden. Choose adopt, extend/wrap, compose a small number of components, or build only after comparison.
 7. Stop when the decision-relevant uncertainty is resolved; avoid collecting sources for their own sake.
 8. Summarize the answer with citations/links, limitations, and what evidence would change the recommendation.
