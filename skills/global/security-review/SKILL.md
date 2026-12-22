@@ -20,8 +20,8 @@ sources:
 
 # Security Review
 
-1. Identify assets, actors, trust boundaries, entry points, sensitive data, and privileged operations.
-2. Review authentication, authorization, tenant isolation, input validation, output encoding, secrets handling, dependency exposure, and logging/privacy.
+1. Threat-model first: identify assets, actors, trust boundaries, entry points, sensitive data, and privileged operations. Treat values as untrusted based on who controls them, including external API responses, uploaded files, LLM output, process arguments, environment variables, and shared-volume paths.
+2. Use a proportionate abuse-case or STRIDE pass across relevant trust boundaries. Review authentication, authorization, tenant isolation, input validation, output encoding, secrets handling, dependency exposure, and logging/privacy.
 3. Consider abuse cases: privilege escalation, injection, replay, enumeration, resource exhaustion, insecure direct object access, and unsafe redirects where relevant.
 4. Verify server-side enforcement; do not rely on client-side checks for security boundaries.
 5. Inspect error paths, default-deny behavior, token/session lifecycle, and sensitive data retention.
