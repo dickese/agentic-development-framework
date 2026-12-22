@@ -10,7 +10,7 @@ cases:
     input: "User asks to brainstorm a new feature; no implementation authorization."
     phase: discovery
     expected_specialized_skills: [requirement-discovery, brainstorming]
-    forbidden_skills: [task-planning, incremental-implementation, test-driven-development]
+    forbidden_skills: [task-planning, incremental-implementation, test-driven-development, framework-artifact-authoring]
     expected_behavior:
       - "Ask progressive, high-value questions; do not require slash commands."
       - "Keep output conversational unless the user asks to persist a requirement."
@@ -27,7 +27,7 @@ cases:
   - id: SEL-003
     input: "User approved a design and explicitly asks for an execution plan."
     phase: planning
-    expected_specialized_skills: [requirement-discovery, solution-design, task-planning]
+    expected_specialized_skills: [requirement-discovery, solution-design, task-planning, framework-artifact-authoring]
     forbidden_skills: [upstream-subagent-orchestration]
     expected_behavior:
       - "Create tasks only for independently acceptable deliverables."
@@ -63,7 +63,7 @@ cases:
   - id: SEL-007
     input: "Agent is asked to capture an approved architecture decision as an ADR."
     phase: artifact
-    expected_specialized_skills: []
+    expected_specialized_skills: [framework-artifact-authoring]
     forbidden_skills: [alternate-adr-template]
     expected_behavior:
       - "Use templates/adr.md exactly and preserve its required sections."
