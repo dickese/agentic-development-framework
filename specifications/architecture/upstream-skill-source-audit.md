@@ -28,9 +28,10 @@
 - Type: lifecycle-oriented engineering skill collection plus reference checklists.
 - Useful capabilities: idea refinement, spec-driven work, planning, incremental implementation, source-driven development, context engineering, frontend engineering, API/interface design, testing, debugging, review, security, performance, accessibility, browser verification, documentation, observability, shipping.
 - Canonical destinations: discovery, planning, implementation, frontend, quality, documentation, and release skills as justified by framework needs.
-- Adopt: actionable procedures, explicit verification gates, primary-source research, quality checklists.
-- Exclude: upstream artifact formats, command lifecycle, and task granularity where they conflict with framework templates and adaptive task model.
-- Review: do not copy every checklist into every task context. Retrieve the relevant checklist only for a matching risk/surface.
+- Adopt: actionable procedures, explicit verification gates, primary-source research, quality checklists, incremental vertical slices, stable interface contracts, threat modeling, five-axis quality review, and frontend/accessibility separation.
+- Exclude: upstream artifact formats, command lifecycle, and task granularity where they conflict with framework templates and adaptive task model. Do not adopt fixed task size, mandatory commit-per-slice, or hard-coded coverage thresholds as universal rules.
+- Procedure-level review completed for using-agent-skills, planning-and-task-breakdown, incremental-implementation, context-engineering, frontend-ui-engineering, api-and-interface-design, security-and-hardening, code-review-and-quality, source-driven-development, and accessibility-engineering. The framework separates frontend construction from explicit accessibility audit/remediation and retrieves checklists only for matching risk/surface.
+- Review: do not copy every checklist into every task context.
 
 ### affaan-m/ECC (formerly affaan-m/everything-claude-code)
 - Canonical source: https://github.com/affaan-m/ECC. The older repository name supplied for this audit is a legacy path; use the current canonical ECC repository when syncing or pinning versions.
