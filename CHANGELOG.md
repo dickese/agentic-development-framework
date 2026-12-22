@@ -4,6 +4,16 @@ All notable framework changes are recorded here.
 
 ## Unreleased
 
-- Initialize the repository foundation, architecture specifications, schemas, workflow templates, reusable skills, and starter templates.
+- Add skill governance and skill-selection specifications with explicit authority, conflict, dependency, artifact, and context rules.
+- Add a versioned skill metadata schema and registry.
+- Replace shallow brainstorming, requirement discovery, task planning, context engineering, code review, and risk-based verification guidance with canonical procedures.
+- Add framework operating contract, solution design, TDD, systematic debugging, minimal implementation, and UI/UX design skills.
+- Record upstream source provenance and classify CodeGraph as a tool/provider and Fragma-UI as a component reference rather than treating all sources as skills.
+- Preserve human-owned design and approval, framework artifact templates, adaptive task granularity, and LoopForge-owned orchestration.
+- Defer demo-project application until skill coverage and selection behavior are further audited.
+
+## Initial foundation
+
+- Initialize repository foundation, architecture specifications, schemas, workflow templates, reusable skills, and starter templates.
 - Define human approval as a boundary between planning and execution.
 - Select LoopForge as the preferred execution backbone; keep executor integration runtime-neutral.
