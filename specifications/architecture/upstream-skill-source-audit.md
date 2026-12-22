@@ -79,6 +79,7 @@
 | Task graph and granularity | task-planning | Superpowers, Matt Pocock, Addy |
 | Codebase map and impact | codebase-understanding | CodeGraph, Matt Pocock |
 | Context selection and handoff | context-engineering | Addy, ECC, CodeGraph |
+| Framework artifact creation | framework-artifact-authoring | Addy, Matt Pocock |
 | Minimality and reuse | minimal-implementation | Ponytail, Addy |
 | Test-first behavior change | test-driven-development | Superpowers, Matt Pocock, Addy, ECC |
 | Root-cause diagnosis | systematic-debugging | Superpowers, Matt Pocock, Addy |
