@@ -29,7 +29,7 @@ Load only the four skills marked `always` in the registry: framework-operating-c
 | Existing failure or regression | systematic-debugging; TDD for regression protection |
 | Approved structural cleanup | refactoring |
 | UI/UX work | ui-ux-design; frontend-engineering |
-| Accessibility-relevant UI change | accessibility-engineering |
+| Explicit accessibility acceptance or audit/remediation | accessibility-engineering |
 | UI changed or visual acceptance is explicit | visual-verification |
 | Auth, privacy, secrets, or trust boundaries | security-review |
 | Material latency/throughput concern | performance-review |
