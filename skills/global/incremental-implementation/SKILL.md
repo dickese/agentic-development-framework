@@ -5,7 +5,7 @@ category: implementation
 purpose: Deliver approved changes in coherent, reviewable slices while preserving task scope and continuous verification.
 triggers: [approved-implementation-task, multi-step-code-change]
 exclusions: [discussion-only, research-only, docs-only]
-prerequisites: [approved-task, codebase-understanding]
+prerequisites: [condition:approved-task, skill:codebase-understanding]
 outputs: [implementation-slices, change-evidence]
 conflicts: []
 context:
