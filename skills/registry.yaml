@@ -15,6 +15,9 @@ skills:
   - id: framework-operating-contract
     path: skills/global/framework-operating-contract/SKILL.md
     version: 1.0.0
+  - id: framework-artifact-authoring
+    path: skills/global/framework-artifact-authoring/SKILL.md
+    version: 1.0.0
   - id: skill-selection
     path: skills/global/skill-selection/SKILL.md
     version: 1.0.0
