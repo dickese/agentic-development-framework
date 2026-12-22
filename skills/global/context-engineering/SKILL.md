@@ -1,17 +1,41 @@
+---
+id: context-engineering
+version: 1.0.0
+category: core
+purpose: Compile the smallest sufficient, reproducible, task-specific context package while preserving all controlling constraints.
+triggers: [all-framework-managed-work]
+exclusions: []
+prerequisites: [framework-operating-contract, skill-selection]
+outputs: [bounded-context-package, context-manifest, handoff]
+conflicts: []
+context:
+  priority: always
+  estimated_tokens: 1500
+sources:
+  - repo: https://github.com/addyosmani/agent-skills
+    concepts: [context-engineering, source-driven-development]
+  - repo: https://github.com/affaan-m/everything-claude-code
+    concepts: [context-management, memory-hygiene, token-efficiency]
+  - repo: https://github.com/colbymchenry/codegraph
+    concepts: [symbol-aware-retrieval, dependency-context, impact-analysis]
+---
+
 # Context Engineering
 
-## Purpose
-Compile bounded, relevant, reproducible context for each task step.
+## Compile
+1. Start from the approved task version, current phase/step, and acceptance criteria.
+2. Include P0: objective, scope, acceptance, explicit constraints, approved decisions, and current instructions.
+3. Include P1: relevant dependency outputs, contracts, source paths/symbols, project conventions, and selected project skills.
+4. Include P2 only when needed: architecture docs, ADRs, build/test instructions, and relevant global skills.
+5. Include P3 only when it resolves a current uncertainty: concise prior attempt findings, not transcripts.
+6. Prefer workspace inspection and targeted retrieval over copying broad code. If CodeGraph is available, query only relevant symbols, call paths, and impact neighborhoods; corroborate results against source.
+7. Exclude unrelated history, secrets, personal data, large raw logs, and irrelevant skill bodies.
+8. Select compact, standard, or extended budget. Reserve room for tool output and reasoning; do not use a fixed universal token ratio.
+9. Record included sources, versions, hashes where available, exclusions/omissions, workspace identity, and selected skill IDs/versions.
+10. Recompile when task version, workspace, phase, or relevant source changes materially.
 
-## Procedure
-1. Start from the approved task version and current step.
-2. Include P0 objective, scope, acceptance criteria, and constraints.
-3. Add only relevant dependency artifacts, source references, project skills, and architecture documents.
-4. Prefer workspace inspection over copying large codebase content.
-5. Exclude unrelated history, secrets, and bulky raw logs.
-6. Select compact, standard, or extended budget.
-7. Record references, omissions, workspace identity, and content hash.
-8. Create a concise handoff when work moves between agents.
+## Handoff
+Pass source/destination task IDs, status, concise summary, contracts, artifact references, verification evidence, unresolved constraints, and next action. Pass durable knowledge, not full transcripts.
 
-## Output
-An immutable context package and manifest for the execution attempt.
+## Guardrails
+Never drop P0 constraints to fit a budget. If context is too large, prune lower-priority references, summarize evidence, or split the work only when a genuine task boundary exists. A retry with materially changed context gets a new package/attempt identity.
