@@ -5,7 +5,7 @@ category: implementation
 purpose: Apply a proportionate red-green-refactor feedback loop to behavior changes.
 triggers: [new-behavior, bug-fix, refactor-with-behavior-risk, testable-logic]
 exclusions: [docs-only, copy-only, pure-visual-adjustment-with-no-testable-logic, generated-artifact-only]
-prerequisites: [condition:approved-task, condition:project-test-conventions]
+prerequisites: [condition:approved-task, skill:codebase-understanding]
 outputs: [tests, implementation, test-evidence]
 conflicts: [minimal-implementation]
 context:
