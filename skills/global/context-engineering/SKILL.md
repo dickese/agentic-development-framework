@@ -14,7 +14,7 @@ context:
 sources:
   - repo: https://github.com/addyosmani/agent-skills
     concepts: [context-engineering, source-driven-development]
-  - repo: https://github.com/affaan-m/everything-claude-code
+  - repo: https://github.com/affaan-m/ECC
     concepts: [context-management, memory-hygiene, token-efficiency]
   - repo: https://github.com/colbymchenry/codegraph
     concepts: [symbol-aware-retrieval, dependency-context, impact-analysis]
