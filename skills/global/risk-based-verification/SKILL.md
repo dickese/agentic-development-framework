@@ -24,10 +24,10 @@ sources:
 
 1. Assess impact, likelihood, uncertainty, blast radius, reversibility, data integrity, security/privacy, and user visibility.
 2. Assign low, medium, high, or critical risk with a concise rationale. Use the framework verification specification as authority.
-3. Select deterministic checks mapped to acceptance criteria: static checks, focused tests, relevant suite, integration/contract checks, browser/device checks, security review, or independent review.
-4. Run only checks relevant to the changed surface and risk. UI visual checks apply when UI changes or acceptance asks for them.
+3. Select deterministic checks mapped to acceptance criteria: project-pinned build/type/lint checks, focused tests, relevant suite, integration/contract checks, browser/device checks, security review, or independent review.
+4. Inspect the command definition and target environment before running checks. Run tests only against local or dedicated test resources; stop if configuration points to shared or production data/services. Run only checks relevant to the changed surface and risk. UI visual checks apply when UI changes or acceptance asks for them.
 5. Record exact commands, results, evidence references, environment limits, and checks not run.
 6. Keep the task in review until required evidence and acceptance policy are satisfied.
-7. Report residual risk and distinguish observed facts from assumptions.
+7. Report residual risk and distinguish observed facts from assumptions. Do not impose an upstream coverage threshold or command list unless the project has adopted it; follow project-pinned checks and thresholds.
 
 A successful runtime run is not task acceptance. Never claim a check passed if it was not executed. Do not broaden verification into unrelated cleanup.
