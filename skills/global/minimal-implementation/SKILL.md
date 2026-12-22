@@ -24,8 +24,9 @@ Apply a minimality ladder:
 1. Confirm the requested behavior is needed and in approved scope.
 2. Reuse an existing project capability or established pattern.
 3. Prefer standard-library or platform-native functionality when suitable.
-4. Reuse an existing dependency before introducing a new one.
-5. If new code is necessary, implement the smallest complete solution.
+4. Before adding a dependency or building a new utility, invoke technical-research when the choice is non-trivial: search existing project capabilities and maintained solutions, then compare license, maintenance, compatibility, and dependency cost.
+5. Reuse an existing dependency before introducing a new one.
+6. If new code is necessary, implement the smallest complete solution.
 
 Minimal does not mean incomplete. Preserve trust-boundary validation, authorization, privacy, data integrity, error handling, accessibility, required observability, and acceptance criteria. Do not delete tests or constraints to make a change smaller.
 
