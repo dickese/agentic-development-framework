@@ -25,10 +25,10 @@ sources:
 1. State the structural problem and why it matters; do not use vague cleanliness as the sole justification.
 2. Identify observable behavior and existing tests/contracts that must remain unchanged.
 3. Establish a baseline with focused tests or other evidence before structural edits.
-4. Make one cohesive structural change at a time: clarify boundaries, reduce duplication, improve naming, or isolate responsibilities.
+4. Make one cohesive structural change at a time: clarify module interfaces and seams, increase useful depth behind stable interfaces, reduce duplication, improve naming, or isolate responsibilities.
 5. Avoid mixing feature behavior changes with refactoring unless the approved task explicitly combines them.
 6. Re-run relevant checks after each meaningful change and compare behavior against baseline.
-7. Report structural improvement, behavior-preservation evidence, and remaining debt.
+7. Apply a deletion test where useful: if the module disappeared, would callers need to absorb complexity or duplicate behavior? Report structural improvement, behavior-preservation evidence, and remaining debt.
 
 ## Guardrails
 Do not introduce abstractions without a demonstrated seam or reuse need. Do not reformat or reorganize unrelated files. Do not remove behavior or tests to make the code look simpler.
