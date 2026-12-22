@@ -24,9 +24,9 @@ A reusable, human-governed framework for planning and orchestrating software dev
 - specifications/architecture: framework architecture, skill governance, selection, and policy.
 - specifications/schemas: machine-readable task, context, execution, and skill contracts.
 - workflow-templates: reusable workflows, independent of task instances.
-- skills/global: framework-owned canonical skills.
+- skills/global: framework-owned canonical skills (discovery, planning, implementation, frontend, and quality).
 - skills/adapters: runtime/platform-specific integration guidance.
-- skills/registry.yaml: skill metadata and discovery index.
+- skills/registry.yaml: canonical skill inventory; detailed metadata lives once in each skill's YAML frontmatter.
 - templates: canonical durable artifact templates.
 
 ## Skill system
