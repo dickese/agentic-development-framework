@@ -29,13 +29,14 @@ sources:
 4. Include P2 only when needed: architecture docs, ADRs, build/test instructions, and relevant global skills.
 5. Include P3 only when it resolves a current uncertainty: concise prior attempt findings, not transcripts.
 6. Prefer workspace inspection and targeted retrieval over copying broad code. If CodeGraph is available, query only relevant symbols, call paths, and impact neighborhoods; corroborate results against source.
-7. Exclude unrelated history, secrets, personal data, large raw logs, and irrelevant skill bodies.
-8. Select compact, standard, or extended budget. Reserve room for tool output and reasoning; do not use a fixed universal token ratio.
-9. Record included sources, versions, hashes where available, exclusions/omissions, workspace identity, and selected skill IDs/versions.
-10. Recompile when task version, workspace, phase, or relevant source changes materially.
+7. Retrieve iteratively: form a narrow query, inspect candidate relevance and missing context, refine only when evidence reveals a gap, and stop when sufficient context is available or the context budget is reached. Do not impose a universal fixed number of retrieval cycles.
+8. Exclude unrelated history, secrets, personal data, large raw logs, and irrelevant skill bodies.
+9. Select compact, standard, or extended budget. Reserve room for tool output and reasoning; do not use a fixed universal token ratio.
+10. Record included sources, versions, hashes where available, exclusions/omissions, workspace identity, and selected skill IDs/versions.
+11. Recompile when task version, workspace, phase, or relevant source changes materially.
 
 ## Handoff
 Pass source/destination task IDs, status, concise summary, contracts, artifact references, verification evidence, unresolved constraints, and next action. Pass durable knowledge, not full transcripts.
 
 ## Guardrails
-Never drop P0 constraints to fit a budget. If context is too large, prune lower-priority references, summarize evidence, or split the work only when a genuine task boundary exists. A retry with materially changed context gets a new package/attempt identity.
+Never drop P0 constraints to fit a budget. Estimated context cost is a planning estimate, not the provider's live context meter or exact token usage. If context is too large, prune lower-priority references, summarize evidence, or split the work only when a genuine task boundary exists. A retry with materially changed context gets a new package/attempt identity.
