@@ -4,7 +4,7 @@
 1. Classify work by task type, lifecycle phase, affected surfaces, risk, and expected deliverables.
 2. Read candidate skill metadata from YAML frontmatter in the registered \`SKILL.md\` files. The registry is an inventory/index, not a second metadata store.
 3. Match triggers and exclusions. Prefer semantic interpretation of the actual task over literal keyword matching.
-4. Resolve declared prerequisites only when their triggers or required inputs apply. Do not blindly load the full dependency tree.
+4. Resolve `skill:<id>` prerequisites as bounded skill dependencies and `condition:<name>` prerequisites against task/runtime state. Do not load the full dependency tree blindly.
 5. Resolve conflicts using framework authority and explicit precedence. Ask the human if a material conflict remains.
 6. Check required tools, MCP servers, runtimes, and project assets actually exist and are authorized.
 7. Budget context: core contract first, then the smallest relevant skill set, then targeted references.
