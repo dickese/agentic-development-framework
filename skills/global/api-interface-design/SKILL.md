@@ -5,7 +5,7 @@ category: planning
 purpose: Define stable, explicit interfaces and API contracts that minimize coupling between modules and consumers.
 triggers: [new-api, api-change, module-boundary-change, service-integration]
 exclusions: [internal-local-change-with-no-interface-impact]
-prerequisites: [approved-solution]
+prerequisites: [condition:approved-solution]
 outputs: [interface-contract, compatibility-analysis]
 conflicts: []
 context:
