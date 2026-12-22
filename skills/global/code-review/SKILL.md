@@ -5,7 +5,7 @@ category: quality
 purpose: Independently assess changes against approved scope, correctness, project constraints, and verification evidence.
 triggers: [review-requested, implementation-ready-for-review]
 exclusions: []
-prerequisites: [implementation-output]
+prerequisites: [condition:implementation-output]
 outputs: [severity-ranked-findings, review-verdict]
 conflicts: []
 context:
