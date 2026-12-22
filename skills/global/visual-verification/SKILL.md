@@ -5,7 +5,7 @@ category: quality
 purpose: Verify changed user interfaces against approved visual and interaction acceptance criteria.
 triggers: [ui-changed, visual-acceptance-criteria, visual-regression-review]
 exclusions: [backend-only, no-visible-ui-change]
-prerequisites: [approved-task]
+prerequisites: [condition:approved-task]
 outputs: [visual-evidence, ui-findings]
 conflicts: []
 context:
