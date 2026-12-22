@@ -5,7 +5,7 @@ category: implementation
 purpose: Diagnose failures from evidence, isolate root causes, and prevent recurrence.
 triggers: [bug-report, failing-test, runtime-error, unexpected-behavior, regression]
 exclusions: [new-feature-with-no-observed-failure]
-prerequisites: [approved-task]
+prerequisites: [condition:approved-task]
 outputs: [reproduction, root-cause, fix, regression-evidence]
 conflicts: []
 context:
