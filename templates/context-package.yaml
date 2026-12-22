@@ -1,0 +1,51 @@
+schema_version: "1.0"
+package_id: "CTX-TASK-001-ATTEMPT-001"
+task_id: "TASK-001"
+step_id: null
+attempt_id: "ATTEMPT-001"
+created_at: null
+task_spec_version: "1.0"
+objective: "State the approved outcome for this execution."
+scope:
+  in: []
+  out: []
+acceptance_criteria: []
+constraints: []
+workspace:
+  repository: "owner/repository"
+  commit: "git-commit-sha"
+  branch: "feature/branch"
+  write_scope: []
+references: []
+skills:
+  - id: "framework-operating-contract"
+    version: "1.0.0"
+    path: "skills/global/framework-operating-contract/SKILL.md"
+    selection_reason: "Always-on framework governance."
+    source_repositories: []
+    estimated_tokens: 900
+  - id: "skill-selection"
+    version: "1.0.0"
+    path: "skills/global/skill-selection/SKILL.md"
+    selection_reason: "Always-on automatic skill routing."
+    source_repositories: []
+    estimated_tokens: 1000
+  - id: "context-engineering"
+    version: "1.0.0"
+    path: "skills/global/context-engineering/SKILL.md"
+    selection_reason: "Always-on bounded context compilation."
+    source_repositories: ["https://github.com/addyosmani/agent-skills", "https://github.com/affaan-m/ECC", "https://github.com/colbymchenry/codegraph"]
+    estimated_tokens: 1500
+  - id: "minimal-implementation"
+    version: "1.0.0"
+    path: "skills/global/minimal-implementation/SKILL.md"
+    selection_reason: "Always-on reuse and minimality constraint."
+    source_repositories: ["https://github.com/DietrichGebert/ponytail", "https://github.com/addyosmani/agent-skills"]
+    estimated_tokens: 800
+dependency_artifacts: []
+required_tools: []
+validation_commands: []
+output_contract: "Describe required outputs and handoff expectations."
+omitted_sources: []
+budget_profile: standard
+content_hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"

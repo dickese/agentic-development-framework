@@ -1,0 +1,89 @@
+schema_version: 1
+registry_version: 1.0.0
+metadata_source: skill_frontmatter
+selection_policy:
+  always_load:
+    - framework-operating-contract
+    - skill-selection
+    - context-engineering
+    - minimal-implementation
+  specialized_skill_limit: context_budget
+  recursive_dependency_loading: false
+  require_tool_availability_check: true
+  require_provenance_in_attempt_manifest: true
+skills:
+  - id: framework-operating-contract
+    path: skills/global/framework-operating-contract/SKILL.md
+    version: 1.0.0
+  - id: framework-artifact-authoring
+    path: skills/global/framework-artifact-authoring/SKILL.md
+    version: 1.0.0
+  - id: skill-selection
+    path: skills/global/skill-selection/SKILL.md
+    version: 1.0.0
+  - id: context-engineering
+    path: skills/global/context-engineering/SKILL.md
+    version: 1.0.0
+  - id: minimal-implementation
+    path: skills/global/minimal-implementation/SKILL.md
+    version: 1.0.0
+  - id: requirement-discovery
+    path: skills/global/requirement-discovery/SKILL.md
+    version: 1.0.0
+  - id: brainstorming
+    path: skills/global/brainstorming/SKILL.md
+    version: 1.0.0
+  - id: domain-modeling
+    path: skills/global/domain-modeling/SKILL.md
+    version: 1.0.0
+  - id: technical-research
+    path: skills/global/technical-research/SKILL.md
+    version: 1.0.0
+  - id: solution-design
+    path: skills/global/solution-design/SKILL.md
+    version: 1.0.0
+  - id: task-planning
+    path: skills/global/task-planning/SKILL.md
+    version: 1.0.0
+  - id: api-interface-design
+    path: skills/global/api-interface-design/SKILL.md
+    version: 1.0.0
+  - id: codebase-understanding
+    path: skills/global/codebase-understanding/SKILL.md
+    version: 1.0.0
+  - id: incremental-implementation
+    path: skills/global/incremental-implementation/SKILL.md
+    version: 1.0.0
+  - id: test-driven-development
+    path: skills/global/test-driven-development/SKILL.md
+    version: 1.0.0
+  - id: systematic-debugging
+    path: skills/global/systematic-debugging/SKILL.md
+    version: 1.0.0
+  - id: refactoring
+    path: skills/global/refactoring/SKILL.md
+    version: 1.0.0
+  - id: frontend-engineering
+    path: skills/global/frontend-engineering/SKILL.md
+    version: 1.0.0
+  - id: ui-ux-design
+    path: skills/global/ui-ux-design/SKILL.md
+    version: 1.0.0
+  - id: accessibility-engineering
+    path: skills/global/accessibility-engineering/SKILL.md
+    version: 1.0.0
+  - id: visual-verification
+    path: skills/global/visual-verification/SKILL.md
+    version: 1.0.0
+  - id: security-review
+    path: skills/global/security-review/SKILL.md
+    version: 1.0.0
+  - id: performance-review
+    path: skills/global/performance-review/SKILL.md
+    version: 1.0.0
+  - id: code-review
+    path: skills/global/code-review/SKILL.md
+    version: 1.0.0
+  - id: risk-based-verification
+    path: skills/global/risk-based-verification/SKILL.md
+    version: 1.0.0

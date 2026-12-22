@@ -20,12 +20,12 @@ A package includes:
 - Task and step IDs plus approved task-spec version.
 - Objective, scope, acceptance criteria, and constraints.
 - Workspace repository, commit, branch, and write scope.
-- Relevant documentation, skills, dependency artifacts, and source references.
-- Required tools and validation commands.
+- Relevant documentation, skill manifests (ID, version, selection reason, source provenance, estimated token cost), dependency artifacts, and source references.
+- Required tools, validation commands, output/handoff contract, and omitted-source rationale.
 - Output and handoff contract.
 - Budget profile and omitted-source rationale.
 
-A package is immutable for an attempt. A changed package creates a new package ID/hash and is recorded in the attempt manifest.
+The context-package schema and templates/context-package.yaml are the canonical package contract. Selected skills are structured manifest entries, not bare names, so the attempt can be reproduced and audited. A package is immutable for an attempt. A changed package creates a new package ID/hash and is recorded in the attempt manifest.
 
 ## Budgeting
 
