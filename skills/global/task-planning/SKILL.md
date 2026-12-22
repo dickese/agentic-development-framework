@@ -5,7 +5,7 @@ category: planning
 purpose: Convert a human-approved solution into an adaptive, dependency-aware framework task graph.
 triggers: [approved-solution-needs-task-graph]
 exclusions: [planning-not-requested]
-prerequisites: [solution-design]
+prerequisites: [skill:solution-design]
 outputs: [framework-task-specifications, dependency-graph, dispatch-proposal]
 conflicts: []
 context:
