@@ -5,7 +5,7 @@ category: core
 purpose: Minimize unnecessary code and dependencies without weakening correctness, safety, or approved scope.
 triggers: [implementation, refactoring, solution-selection]
 exclusions: []
-prerequisites: [framework-operating-contract]
+prerequisites: [skill:framework-operating-contract]
 outputs: [minimal-scope-implementation]
 conflicts: []
 context:
