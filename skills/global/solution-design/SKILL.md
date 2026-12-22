@@ -5,7 +5,7 @@ category: planning
 purpose: Turn a clarified problem into a decision-ready solution while preserving human ownership and framework artifact formats.
 triggers: [solution-direction-needed, architecture-choice, feature-design]
 exclusions: [implementation-only-task-with-approved-design]
-prerequisites: [requirement-discovery]
+prerequisites: [skill:requirement-discovery]
 outputs: [solution-options, tradeoff-analysis, proposed-decision, adr-when-approved]
 conflicts: []
 context:
