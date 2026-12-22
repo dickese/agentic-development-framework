@@ -30,14 +30,15 @@
 - Exclude: upstream artifact formats, command lifecycle, and task granularity where they conflict with framework templates and adaptive task model.
 - Review: do not copy every checklist into every task context. Retrieve the relevant checklist only for a matching risk/surface.
 
-### affaan-m/everything-claude-code (ECC)
+### affaan-m/ECC (formerly affaan-m/everything-claude-code)
+- Canonical source: https://github.com/affaan-m/ECC. The older repository name supplied for this audit is a legacy path; use the current canonical ECC repository when syncing or pinning versions.
 - Type: broad agent-harness optimization bundle, not merely a skill pack.
-- Components include skills, agents, instincts/memory and learning workflows, security scanning, hooks, rules, MCP configuration, and harness-specific adapters.
+- The current project describes a large catalog of skills and agents, plus instincts/memory and learning workflows, security scanning, hooks, rules, MCP configuration, and harness-specific adapters. Its skill catalog is much larger than this framework's initial needs.
 - Canonical destinations: context-engineering, technical-research, security-review, risk-based-verification, and future project-specific skill candidates.
 - Adopt selectively: context hygiene, memory/learning concepts, security practices, verification loops, research-first behavior, and portability lessons.
 - Exclude by default: automatic hook installation, global rules, memory persistence, MCP server enablement, agent definitions, and orchestration workflows. Each requires a separate need, compatibility review, security review, and explicit project-level decision.
 - Critical boundary: ECC's harness-specific automation must not override framework human approval, LoopForge execution ownership, or the canonical artifact contract.
-- Audit status: high-level README/architecture reviewed; individual ECC skill files and platform adapters are not yet exhaustively audited. Do not claim complete ECC coverage.
+- Audit status: high-level README/architecture reviewed; individual ECC skill files and platform adapters are not yet exhaustively audited. Do not claim complete ECC coverage. Pin a release/commit before any future import; the upstream catalog and harness support are evolving quickly.
 
 ### colbymchenry/codegraph
 - Type: local-first code-intelligence tool/provider, not a skill.
