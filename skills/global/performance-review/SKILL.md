@@ -14,7 +14,7 @@ context:
 sources:
   - repo: https://github.com/addyosmani/agent-skills
     concepts: [performance-optimization, measurement-first]
-  - repo: https://github.com/affaan-m/everything-claude-code
+  - repo: https://github.com/affaan-m/ECC
     concepts: [verification-loops, performance-patterns]
 ---
 
