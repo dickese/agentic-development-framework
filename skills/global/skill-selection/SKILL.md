@@ -5,7 +5,7 @@ category: core
 purpose: Select and compose the smallest sufficient set of canonical skills for the current task phase.
 triggers: [all-framework-managed-work]
 exclusions: []
-prerequisites: [framework-operating-contract]
+prerequisites: [skill:framework-operating-contract]
 outputs: [selected-skill-manifest]
 conflicts: []
 context:
