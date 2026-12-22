@@ -5,10 +5,10 @@ All notable framework changes are recorded here.
 ## Unreleased
 
 - Add skill governance and skill-selection specifications with explicit authority, conflict, dependency, artifact, and context rules.
-- Add a versioned skill metadata schema and registry.
+- Add a versioned skill metadata schema and a single-source skill inventory.
 - Replace shallow brainstorming, requirement discovery, task planning, context engineering, code review, and risk-based verification guidance with canonical procedures.
-- Add framework operating contract, solution design, TDD, systematic debugging, minimal implementation, and UI/UX design skills.
-- Record upstream source provenance and classify CodeGraph as a tool/provider and Fragma-UI as a component reference rather than treating all sources as skills.
+- Add framework operating contract, solution design, domain modeling, technical research, codebase understanding, API design, incremental implementation, TDD, debugging, refactoring, frontend, UI/UX, accessibility, security, performance, visual verification, and minimal implementation skills.
+- Record upstream source provenance and classify CodeGraph as a tool/provider and Fragma-UI as a component reference rather than treating all sources as skills. Add skill-selection acceptance scenarios.
 - Preserve human-owned design and approval, framework artifact templates, adaptive task granularity, and LoopForge-owned orchestration.
 - Defer demo-project application until skill coverage and selection behavior are further audited.
 
