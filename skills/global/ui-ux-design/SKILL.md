@@ -5,7 +5,7 @@ category: frontend
 purpose: Design and evaluate usable, coherent interfaces using project constraints and evidence-backed design patterns.
 triggers: [new-ui, ux-flow-design, visual-redesign, interface-review]
 exclusions: [backend-only, infrastructure-only]
-prerequisites: [approved-task-or-design-request]
+prerequisites: [condition:approved-task-or-design-request]
 outputs: [ui-direction, design-constraints, ux-review-findings]
 conflicts: []
 context:
