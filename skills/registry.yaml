@@ -7,7 +7,7 @@ selection_policy:
     - skill-selection
     - context-engineering
     - minimal-implementation
-  max_specialized_skills_default: 5
+  specialized_skill_limit: context_budget
   recursive_dependency_loading: false
   require_tool_availability_check: true
   require_provenance_in_attempt_manifest: true
