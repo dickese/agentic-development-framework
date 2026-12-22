@@ -10,17 +10,19 @@
 - Type: development methodology and workflow skill collection.
 - Useful capabilities: brainstorming, approved-plan execution, TDD, systematic debugging, review, verification-before-completion, Git worktree and branch hygiene.
 - Canonical destinations: brainstorming, solution-design, task-planning, incremental-implementation, test-driven-development, systematic-debugging, code-review, risk-based-verification, collaboration adapters.
-- Adopt: clear procedures, short feedback loops, evidence-based completion, root-cause debugging.
-- Exclude: upstream orchestration and subagent delegation as the framework already assigns orchestration to LoopForge; one-microtask-per-step decomposition; mandatory upstream command sequence.
+- Adopt: clear procedures, short feedback loops, evidence-based completion, root-cause debugging, inspect existing context before asking, and skip heavyweight design/planning artifacts for a tiny self-contained change.
+- Exclude: upstream orchestration and subagent delegation as the framework already assigns orchestration to LoopForge; one-microtask-per-step decomposition; mandatory upstream command sequence; universal mandatory brainstorming/design docs for trivial changes.
+- Procedure-level review completed for brainstorming, TDD, systematic-debugging, and verification-before-completion. TDD remains conditional by change/testability; verification requires fresh evidence but uses project-pinned checks.
 - Review: source skills may be revised independently; re-audit before importing further methods.
 
 ### mattpocock/skills
 - Type: mixed user-invoked workflow entry points and model-invoked reusable disciplines.
 - Useful capabilities: grilling, grilling with documentation, domain modeling, codebase design, TDD, diagnosing bugs, research, code review, writing for agents.
 - Canonical destinations: brainstorming, requirement-discovery, domain-modeling, solution-design, technical-research, codebase-understanding, test-driven-development, systematic-debugging, code-review, context-engineering.
-- Adopt: progressive questioning; documentation-backed interrogation; shared domain vocabulary; deep modules and clear seams.
+- Adopt: progressive questioning; documentation-backed interrogation; shared domain vocabulary; deep modules and clear seams (small interface, meaningful behavior behind it, leverage, locality, deletion test).
 - Exclude: requiring slash commands for a capability the framework can auto-select; writing glossary/ADR artifacts in upstream-specific locations or formats; upstream subagent review orchestration.
 - Important distinction: user-invoked commands are optional entry points; model-invoked skills contain reusable behavior. The framework adopts the latter behavior into automatic selection. A user typing an upstream command is treated as intent, not as a bypass of framework governance.
+- Procedure-level review completed for grilling, domain-modeling, and codebase-design. The framework deliberately uses progressive one-question-at-a-time discovery instead of mechanically asking every decision-tree frontier in one round, and does not auto-write GLOSSARY.md/ADRs.
 
 ### addyosmani/agent-skills
 - Type: lifecycle-oriented engineering skill collection plus reference checklists.
