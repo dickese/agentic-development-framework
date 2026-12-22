@@ -5,7 +5,7 @@ category: core
 purpose: Compile the smallest sufficient, reproducible, task-specific context package while preserving all controlling constraints.
 triggers: [all-framework-managed-work]
 exclusions: []
-prerequisites: [framework-operating-contract, skill-selection]
+prerequisites: [skill:framework-operating-contract, skill:skill-selection]
 outputs: [bounded-context-package, context-manifest, handoff]
 conflicts: []
 context:
