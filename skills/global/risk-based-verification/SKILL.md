@@ -16,7 +16,7 @@ sources:
     concepts: [verification-before-completion]
   - repo: https://github.com/addyosmani/agent-skills
     concepts: [testing, quality-gates, browser-testing]
-  - repo: https://github.com/affaan-m/everything-claude-code
+  - repo: https://github.com/affaan-m/ECC
     concepts: [verification-loops, security-checks]
 ---
 
