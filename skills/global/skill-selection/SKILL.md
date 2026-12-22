@@ -18,8 +18,8 @@ sources:
 # Skill Selection
 
 1. Read the approved task or current request; identify lifecycle phase, task type, affected surfaces, risk, and outputs.
-2. Match registry triggers and exclusions. Prefer canonical skills over upstream source instructions.
-3. Add declared prerequisites only. Do not load unrelated skills because they are available.
+2. Use the registry only to discover canonical skill paths/versions; read triggers and exclusions from each skill's YAML frontmatter. Prefer canonical skills over upstream source instructions.
+3. Resolve `skill:<id>` prerequisites as bounded skill dependencies and `condition:<name>` prerequisites against task/runtime state. Do not load unrelated skills or recursively load arbitrary chains.
 4. Resolve conflicts using framework authority and declared precedence. Ask the human when a material conflict cannot be resolved.
 5. Check whether required tools are installed, connected, permitted, and suitable. Skills do not grant tool access.
 6. Load the minimum relevant skill bodies within the context budget. Retrieve long references only when needed.
