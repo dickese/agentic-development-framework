@@ -22,12 +22,12 @@ sources:
 
 1. Identify consumers, provider, ownership, trust boundaries, and lifecycle of the interface.
 2. Define operations, inputs, outputs, errors, invariants, idempotency, and authorization semantics.
-3. Prefer a small, cohesive interface with implementation details hidden behind it.
+3. Design a deep module where useful: concentrate meaningful behavior behind a small, cohesive interface at a deliberate seam. The interface includes invariants, ordering constraints, error modes, required configuration, and material performance characteristics—not only method signatures.
 4. Check naming, data types, nullability, pagination, filtering, versioning, and compatibility with existing conventions.
 5. Consider timeouts, retries, duplicate requests, concurrency, partial failure, and observability where relevant.
 6. Evaluate backward/forward compatibility and migration impact for existing consumers.
 7. Define contract tests or examples that make the interface behavior unambiguous.
-8. Present material trade-offs and obtain human approval for architecture-level changes.
+8. Present material trade-offs and obtain human approval for architecture-level changes. Consider leverage (behavior available per unit of interface) and locality (how concentrated changes and verification remain).
 
 ## Artifact rules
 Persist an API contract only in the project's established contract location or approved task output. ADRs require a material decision and human approval; use templates/adr.md.
