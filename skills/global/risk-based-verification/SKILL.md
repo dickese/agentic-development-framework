@@ -5,7 +5,7 @@ category: quality
 purpose: Choose verification proportional to potential impact, uncertainty, blast radius, and reversibility.
 triggers: [task-verification, acceptance-review]
 exclusions: []
-prerequisites: [approved-task]
+prerequisites: [condition:approved-task]
 outputs: [verification-profile, evidence, residual-risk]
 conflicts: []
 context:
