@@ -2,9 +2,9 @@
 id: accessibility-engineering
 version: 1.0.0
 category: frontend
-purpose: Design, implement, and verify accessible interaction patterns appropriate to the target platform.
-triggers: [accessibility-requirement, ui-component-change, keyboard-or-screen-reader-flow, accessibility-review]
-exclusions: [backend-only, infrastructure-only]
+purpose: Audit and remediate explicit accessibility requirements or verified accessibility barriers on user-facing interfaces.
+triggers: [accessibility-audit, accessibility-violation, explicit-accessibility-acceptance]
+exclusions: [backend-only, infrastructure-only, new-ui-construction-without-accessibility-audit-or-explicit-acceptance]
 prerequisites: [skill:ui-ux-design]
 outputs: [accessibility-requirements, findings, remediation-evidence]
 conflicts: []
@@ -20,7 +20,7 @@ sources:
 
 # Accessibility Engineering
 
-1. Identify target platform, input modalities, assistive technology expectations, and applicable project standards.
+1. Identify target platform, input modalities, assistive technology expectations, applicable project standards, and the exact user journeys in scope.
 2. Verify semantic structure, accessible names, roles/states, keyboard operation, focus order/visibility, and error announcements.
 3. Check contrast, text scaling, responsive/reflow behavior, touch target size, motion preferences, and non-color-only cues.
 4. For forms, verify labels, instructions, validation feedback, error association, and recovery.
