@@ -3,7 +3,7 @@ id: technical-research
 version: 1.0.0
 category: discovery
 purpose: Resolve material technical uncertainty using primary sources and concise, traceable evidence.
-triggers: [library-selection, new-dependency, new-integration, new-utility-or-abstraction, platform-capability-uncertain, external-api-uncertain, architecture-claim-needs-evidence]
+triggers: [library-selection, new-dependency, new-integration, new-utility-or-abstraction, framework-specific-api-pattern, version-sensitive-implementation, platform-capability-uncertain, external-api-uncertain, architecture-claim-needs-evidence]
 exclusions: [well-understood-local-change-with-no-external-dependency]
 prerequisites: []
 outputs: [research-findings, source-references, recommendation]
@@ -21,7 +21,7 @@ sources:
 # Technical Research
 
 1. Turn the uncertainty into a concrete question that could change a design or implementation decision.
-2. Before building a utility or adding a dependency/integration, check the existing project first, then relevant package registries, MCP/tool catalogues, official documentation, and maintained repositories as appropriate.
+2. Before building a utility or adding a dependency/integration, check the existing project first, then relevant package registries, MCP/tool catalogues, official documentation, and maintained repositories as appropriate. For version-sensitive framework APIs or unfamiliar library patterns, fetch the exact official documentation before coding; do not rely on training memory.
 3. Prefer official documentation, standards, source code, release notes, and maintainer statements.
 4. Verify the relevant version, platform, runtime, and date. Avoid applying current documentation to an older installed version without checking.
 5. Cross-check important claims and distinguish documented facts, observed behavior, inference, and recommendation.
