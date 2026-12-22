@@ -2,7 +2,7 @@
 
 ## Pipeline
 1. Classify work by task type, lifecycle phase, affected surfaces, risk, and expected deliverables.
-2. Read candidate skill metadata from YAML frontmatter in the registered \`SKILL.md\` files. The registry is an inventory/index, not a second metadata store.
+2. Read candidate skill metadata from YAML frontmatter in the registered `SKILL.md` files. The registry is an inventory/index, not a second metadata store.
 3. Match triggers and exclusions. Prefer semantic interpretation of the actual task over literal keyword matching.
 4. Resolve `skill:<id>` prerequisites as bounded skill dependencies and `condition:<name>` prerequisites against task/runtime state. Do not load the full dependency tree blindly.
 5. Resolve conflicts using framework authority and explicit precedence. Ask the human if a material conflict remains.
@@ -12,7 +12,7 @@
 9. Re-evaluate on phase change; do not carry every prior skill forward.
 
 ## Always-on set
-Load only the four skills marked \`always\` in the registry: framework-operating-contract, skill-selection, context-engineering, and minimal-implementation. The first three govern behavior and context; minimal-implementation is a cross-cutting constraint, not permission to reduce approved scope or quality.
+Load only the four skills marked `always` in the registry: framework-operating-contract, skill-selection, context-engineering, and minimal-implementation. The first three govern behavior and context; minimal-implementation is a cross-cutting constraint, not permission to reduce approved scope or quality.
 
 ## Trigger examples
 | Situation | Canonical skills |
@@ -50,4 +50,4 @@ Load only the four skills marked \`always\` in the registry: framework-operating
 Use compact, standard, or extended profiles from context-engineering.md. Select fewer skills when content overlaps. Prefer one canonical skill with links to supporting methods over loading near-duplicates. Budget overflow requires pruning or targeted retrieval, never silently dropping P0 constraints.
 
 ## Registry consistency
-Only skills present in \`skills/registry.yaml\` may be selected as canonical framework skills. Frontmatter in each registered skill is the single source of truth for selection metadata. The registry stores only stable identity, path, and version to avoid metadata duplication and drift.
+Only skills present in `skills/registry.yaml` may be selected as canonical framework skills. Frontmatter in each registered skill is the single source of truth for selection metadata. The registry stores only stable identity, path, and version to avoid metadata duplication and drift.
