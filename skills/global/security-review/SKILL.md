@@ -5,7 +5,7 @@ category: quality
 purpose: Identify security and privacy risks in proposed or implemented changes and verify proportionate mitigations.
 triggers: [authentication, authorization, personal-data, secrets, file-upload, external-input, trust-boundary, security-review-requested]
 exclusions: [change-with-no-security-relevant-surface]
-prerequisites: [approved-task]
+prerequisites: [condition:approved-task]
 outputs: [security-findings, mitigation-evidence, residual-security-risk]
 conflicts: []
 context:
