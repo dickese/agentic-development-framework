@@ -21,7 +21,7 @@ Load only the four skills marked `always` in the registry: framework-operating-c
 | Domain language or business rules are unclear | domain-modeling |
 | External technical uncertainty affects a decision | technical-research |
 | Human asks to explore alternatives | brainstorming; solution-design |
-| Approved direction needs durable decision | solution-design; framework artifact contract |
+| Persist requirement, ADR, task, context package, or handoff | framework-artifact-authoring; relevant phase skill |
 | Approved solution needs execution graph | task-planning |
 | New API or module boundary | api-interface-design |
 | Unfamiliar or cross-module code change | codebase-understanding |
@@ -34,6 +34,7 @@ Load only the four skills marked `always` in the registry: framework-operating-c
 | Auth, privacy, secrets, or trust boundaries | security-review |
 | Material latency/throughput concern | performance-review |
 | Review or acceptance | code-review; risk-based-verification |
+| Any requested durable framework artifact | framework-artifact-authoring |
 
 ## Conflict handling
 - Framework task granularity overrides upstream preferences for atomic microtasks.
