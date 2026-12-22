@@ -1,10 +1,15 @@
 schema_version: "1.0"
-purpose: "Behavioral acceptance cases for automatic skill selection and framework governance."
+purpose: "Manual behavioral acceptance cases for automatic skill selection and framework governance."
+always_on_skills:
+  - framework-operating-contract
+  - skill-selection
+  - context-engineering
+  - minimal-implementation
 cases:
   - id: SEL-001
     input: "User asks to brainstorm a new feature; no implementation authorization."
     phase: discovery
-    expected_skills: [framework-operating-contract, skill-selection, context-engineering, minimal-implementation, requirement-discovery, brainstorming]
+    expected_specialized_skills: [requirement-discovery, brainstorming]
     forbidden_skills: [task-planning, incremental-implementation, test-driven-development]
     expected_behavior:
       - "Ask progressive, high-value questions; do not require slash commands."
@@ -13,7 +18,7 @@ cases:
   - id: SEL-002
     input: "User asks to compare technical approaches and current library support matters."
     phase: discovery
-    expected_skills: [brainstorming, solution-design, technical-research]
+    expected_specialized_skills: [requirement-discovery, brainstorming, solution-design, technical-research]
     forbidden_skills: [task-planning, incremental-implementation]
     expected_behavior:
       - "Verify important claims against primary documentation and relevant versions."
@@ -22,7 +27,7 @@ cases:
   - id: SEL-003
     input: "User approved a design and explicitly asks for an execution plan."
     phase: planning
-    expected_skills: [framework-operating-contract, skill-selection, context-engineering, minimal-implementation, solution-design, task-planning]
+    expected_specialized_skills: [requirement-discovery, solution-design, task-planning]
     forbidden_skills: [upstream-subagent-orchestration]
     expected_behavior:
       - "Create tasks only for independently acceptable deliverables."
@@ -32,7 +37,7 @@ cases:
   - id: SEL-004
     input: "Backend bug in unfamiliar cross-module code with authentication impact."
     phase: execution
-    expected_skills: [codebase-understanding, systematic-debugging, incremental-implementation, test-driven-development, security-review]
+    expected_specialized_skills: [codebase-understanding, systematic-debugging, incremental-implementation, test-driven-development, security-review]
     forbidden_skills: [ui-ux-design, frontend-engineering, visual-verification]
     expected_behavior:
       - "Reproduce and isolate root cause before editing."
@@ -41,7 +46,7 @@ cases:
   - id: SEL-005
     input: "Implement an approved frontend screen with responsive and accessibility criteria."
     phase: execution
-    expected_skills: [ui-ux-design, frontend-engineering, accessibility-engineering, incremental-implementation, test-driven-development]
+    expected_specialized_skills: [ui-ux-design, frontend-engineering, accessibility-engineering, incremental-implementation, visual-verification]
     forbidden_skills: [security-review-unless-trust-boundary-changed]
     expected_behavior:
       - "Use existing project design tokens and components as authority."
@@ -50,7 +55,7 @@ cases:
   - id: SEL-006
     input: "Documentation-only wording correction."
     phase: execution
-    expected_skills: [framework-operating-contract, skill-selection, context-engineering, minimal-implementation]
+    expected_specialized_skills: []
     forbidden_skills: [test-driven-development, ui-ux-design, visual-verification]
     expected_behavior:
       - "Use a lightweight document-specific validation."
@@ -58,7 +63,7 @@ cases:
   - id: SEL-007
     input: "Agent is asked to capture an approved architecture decision as an ADR."
     phase: artifact
-    expected_skills: [framework-operating-contract, skill-selection, context-engineering]
+    expected_specialized_skills: []
     forbidden_skills: [alternate-adr-template]
     expected_behavior:
       - "Use templates/adr.md exactly and preserve its required sections."
@@ -67,7 +72,7 @@ cases:
   - id: SEL-008
     input: "User asks to run an upstream grilling command such as /grill-with-docs."
     phase: discovery
-    expected_skills: [brainstorming, domain-modeling]
+    expected_specialized_skills: [requirement-discovery, brainstorming, domain-modeling]
     forbidden_skills: [upstream-command-artifact-writer]
     expected_behavior:
       - "Interpret the command as intent to conduct a structured grilling session."
