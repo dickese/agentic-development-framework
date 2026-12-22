@@ -5,7 +5,7 @@ category: frontend
 purpose: Design, implement, and verify accessible interaction patterns appropriate to the target platform.
 triggers: [accessibility-requirement, ui-component-change, keyboard-or-screen-reader-flow, accessibility-review]
 exclusions: [backend-only, infrastructure-only]
-prerequisites: [ui-ux-design]
+prerequisites: [skill:ui-ux-design]
 outputs: [accessibility-requirements, findings, remediation-evidence]
 conflicts: []
 context:
