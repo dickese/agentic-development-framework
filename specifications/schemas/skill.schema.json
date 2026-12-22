@@ -11,7 +11,7 @@
     "purpose": {"type": "string", "minLength": 20},
     "triggers": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
     "exclusions": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
-    "prerequisites": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "prerequisites": {"type": "array", "items": {"type": "string", "pattern": "^(skill:[a-z0-9]+(?:-[a-z0-9]+)*|condition:[a-z0-9]+(?:-[a-z0-9]+)*)$"}, "uniqueItems": true},
     "outputs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
     "conflicts": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "context": {"type": "object", "required": ["priority", "estimated_tokens"], "properties": {"priority": {"type": "string", "enum": ["always", "conditional", "on-demand"]}, "estimated_tokens": {"type": "integer", "minimum": 100}}, "additionalProperties": false},
