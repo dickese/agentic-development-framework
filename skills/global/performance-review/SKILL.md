@@ -5,7 +5,7 @@ category: quality
 purpose: Detect material performance risks and validate optimizations through measurement rather than intuition.
 triggers: [performance-regression, latency-or-throughput-change, large-data-path, performance-review-requested]
 exclusions: [change-with-no-material-performance-impact]
-prerequisites: [approved-task]
+prerequisites: [condition:approved-task]
 outputs: [performance-findings, measurement-evidence, residual-performance-risk]
 conflicts: []
 context:
