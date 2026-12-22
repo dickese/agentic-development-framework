@@ -5,7 +5,7 @@ category: discovery
 purpose: Facilitate collaborative exploration and decision-making before solution design or planning.
 triggers: [explore-options, uncertain-solution-direction, new-product-or-feature]
 exclusions: [explicit-implementation-of-approved-design]
-prerequisites: [requirement-discovery]
+prerequisites: [skill:requirement-discovery]
 outputs: [decision-ready-solution-options]
 conflicts: []
 context:
