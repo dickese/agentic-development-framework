@@ -1,4 +1,8 @@
-# Requirement Brief
+# FR-NNN: Requirement title
+
+- Status: draft | approved | deprecated
+- Owner:
+- Version: 1
 
 ## Problem
 What problem or unmet need exists?
@@ -10,8 +14,8 @@ What should become possible or improve for the user?
 
 ## User flows
 
-## Functional requirements
--
+## Functional requirement
+State one testable behavior or capability.
 
 ## Quality constraints
 - Performance:
@@ -20,7 +24,7 @@ What should become possible or improve for the user?
 - Compatibility/reliability:
 
 ## Acceptance criteria
-- [ ]
+- [ ] AC-001: observable outcome and verification approach
 
 ## Out of scope
 -
@@ -30,3 +34,6 @@ What should become possible or improve for the user?
 
 ## Open questions
 -
+
+## Related features
+- FEAT-NNN:

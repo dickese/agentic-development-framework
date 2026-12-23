@@ -268,6 +268,41 @@
           "items": {
             "type": "string"
           }
+        },
+        "feature_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Feature manifest ID when this task belongs to a feature."
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Owning repository for repository-scoped implementation tasks."
+        },
+        "design_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Relevant feature design references."
+        },
+        "implementation_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Repository implementation specification references."
+        },
+        "adr_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Relevant ADR IDs or paths."
         }
       }
     }

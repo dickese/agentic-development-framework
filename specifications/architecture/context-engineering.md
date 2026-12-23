@@ -13,6 +13,12 @@ Give each execution step the smallest sufficient, reproducible context. Context 
 
 Source code should normally be inspected through workspace tools rather than injecting entire repositories into prompts.
 
+## Traceable source resolution
+
+For feature work, resolve references through the Feature Manifest rather than guessing paths or loading a whole documentation tree. The default dependency chain is requirement → feature design and relevant ADRs → repository implementation specification → task. Resolve only the chain applicable to the task's owning repository. For example, a backend task should not receive the frontend implementation specification unless it needs a shared contract or cross-repository integration detail.
+
+When a referenced source is missing, stale, unapproved, or contradictory, stop and surface the gap. Do not silently substitute a newer draft or infer approval.
+
 ## Context package
 
 A package includes:

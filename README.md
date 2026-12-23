@@ -27,7 +27,7 @@ A reusable, human-governed framework for planning and orchestrating software dev
 - skills/global: framework-owned canonical skills (discovery, planning, implementation, delivery, and quality).
 - skills/adapters: runtime/platform-specific integration guidance.
 - skills/registry.yaml: canonical skill inventory; detailed metadata lives once in each skill's YAML frontmatter.
-- templates: canonical durable artifact templates.
+- templates: canonical durable artifact templates, including Feature Manifest, feature design, repository implementation spec, requirements, ADRs, tasks, and context packages.
 
 ## Git and workspace lifecycle
 
@@ -55,6 +55,14 @@ See:
 - [Upstream source audit](specifications/architecture/upstream-skill-source-audit.md)
 - [Skill selection acceptance cases](specifications/tests/skill-selection-cases.yaml)
 - [Skill registry](skills/registry.yaml)
+
+## Artifact traceability
+
+Feature work uses a small, linked artifact chain rather than a separate document for every phase:
+
+`Requirement (WHAT/WHY) → Feature Design + relevant ADRs (cross-repository HOW) → Implementation Specification per repository (repo-local HOW) → Task (bounded executable outcome)`.
+
+A `feature.yaml` manifest is the index connecting these artifacts and task files; it does not duplicate their content. Small changes may omit the feature-level documents when they add no value. See [Artifact Traceability](specifications/architecture/artifact-traceability.md) and the templates for [Feature Manifest](templates/feature.yaml), [Feature Design](templates/feature-design.md), and [Implementation Specification](templates/implementation-spec.md).
 
 ## Core concepts
 

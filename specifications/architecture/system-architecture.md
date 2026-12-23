@@ -8,7 +8,7 @@ Provide a reusable control plane for human-governed software delivery across pro
 
 1. **Human interface:** captures requirements, brainstorms, reviews design, approves task plans, and accepts outcomes.
 2. **Planning capability:** converts approved solution direction into task specifications and dependency graphs. It does not silently alter user-approved scope.
-3. **Task and knowledge repository:** Git stores requirements, task specs, architecture constraints, ADRs, skills, and workflow templates.
+3. **Task and knowledge repository:** Git stores requirements, feature designs, ADRs, repository-scoped implementation specifications, Feature Manifests, task specs, architecture constraints, skills, and workflow templates.
 4. **Orchestrator:** dispatches only approved, dependency-ready tasks; manages retries, context handoffs, executor allocation, worktree ownership, integration coordination, and state reconciliation.
 5. **Context compiler:** builds bounded, versioned context packages for each execution step or attempt.
 6. **Capability registry and allocator:** matches task needs to available executor profiles.
@@ -18,7 +18,7 @@ Provide a reusable control plane for human-governed software delivery across pro
 
 ## Control flow
 
-Human requirement → brainstorm/design → approved requirement → task decomposition → human approval → persist task graph → synchronize execution metadata → compile context → allocate executor and isolated worktree → dispatch workflow → collect evidence → verify/review → task commit → serialized feature integration → feature-level verification → PR/merge according to risk → worktree reconciliation and cleanup → update task and knowledge records.
+Human requirement → brainstorm/design → approved requirement → feature design and relevant ADRs → repository implementation specifications → task decomposition and traceability update → human approval → persist task graph → synchronize execution metadata → compile context → allocate executor and isolated worktree → dispatch workflow → collect evidence → verify/review → task commit → serialized feature integration → feature-level verification → PR/merge according to risk → worktree reconciliation and cleanup → update task and knowledge records.
 
 ## Ownership boundaries
 
@@ -33,7 +33,7 @@ Human requirement → brainstorm/design → approved requirement → task decomp
 | Verification evidence | Automated checks and/or independent reviewer |
 | Final acceptance | Human when required by policy |
 
-Executors cannot redefine acceptance criteria or expand scope. Scope changes become proposals requiring approval.
+Executors cannot redefine acceptance criteria or expand scope. Requirements, feature design, ADRs, and repository implementation specifications are versioned source artifacts; tasks reference them rather than copying them. Scope or source changes become proposals requiring approval, followed by impact analysis and task/context reconciliation.
 
 ## Reuse-first policy
 

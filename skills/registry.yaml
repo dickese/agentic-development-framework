@@ -23,7 +23,7 @@ skills:
     version: 1.0.0
   - id: context-engineering
     path: skills/global/context-engineering/SKILL.md
-    version: 1.0.0
+    version: 1.1.0
   - id: minimal-implementation
     path: skills/global/minimal-implementation/SKILL.md
     version: 1.0.0
@@ -41,9 +41,12 @@ skills:
     version: 1.0.0
   - id: solution-design
     path: skills/global/solution-design/SKILL.md
-    version: 1.0.0
+    version: 1.1.0
   - id: task-planning
     path: skills/global/task-planning/SKILL.md
+    version: 1.1.0
+  - id: implementation-planning
+    path: skills/global/implementation-planning/SKILL.md
     version: 1.0.0
   - id: api-interface-design
     path: skills/global/api-interface-design/SKILL.md

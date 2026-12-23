@@ -1,16 +1,16 @@
 ---
 id: solution-design
-version: 1.0.0
+version: 1.1.0
 category: planning
-purpose: Turn a clarified problem into a decision-ready solution while preserving human ownership and framework artifact formats.
+purpose: Turn approved requirements into a decision-ready feature design while preserving human ownership and traceable artifacts.
 triggers: [solution-direction-needed, architecture-choice, feature-design]
 exclusions: [implementation-only-task-with-approved-design]
 prerequisites: [skill:requirement-discovery]
-outputs: [solution-options, tradeoff-analysis, proposed-decision, adr-when-approved]
+outputs: [feature-design, solution-options, tradeoff-analysis, adr-when-approved, feature-manifest-update]
 conflicts: []
 context:
   priority: conditional
-  estimated_tokens: 1500
+  estimated_tokens: 1700
 sources:
   - repo: https://github.com/obra/superpowers
     concepts: [brainstorming, explore-alternatives-before-implementation]
@@ -33,8 +33,21 @@ Use structured interrogation, alternatives, evidence, domain modeling, and trade
 7. Recommend a direction with rationale and explain what would change the recommendation.
 8. Confirm the human decision. Silence or a request for more analysis is not approval.
 
-## Artifact behavior
-Keep exploration in conversation or ephemeral notes unless a durable artifact is requested. Use templates/requirement.md for a requirement brief and templates/adr.md for an approved architectural decision. Do not create an ADR for every implementation detail. Do not generate task breakdown until the human approves the solution and asks to plan.
+## Durable artifact flow
+
+For a feature spanning multiple tasks or repositories, maintain one Feature Manifest using `templates/feature.yaml` as the index:
+- Link approved requirement IDs and paths.
+- Link the feature-level design document and its version.
+- Link only material ADRs that record approved architectural trade-offs.
+- Register implementation specifications by repository.
+- Register generated task IDs and paths as the task graph is approved.
+
+Create the feature design with `templates/feature-design.md`. It describes the solution across repositories: component responsibilities, interactions, key contracts, data flows, security/reliability constraints, and decisions. It is not a duplicate of repository-specific implementation details.
+
+Use `templates/adr.md` only for material decisions with meaningful alternatives and consequences. Link ADRs from the feature design and manifest; do not create an ADR for every technology or coding choice.
+
+A tiny change that is fully specified may use a requirement/task directly without forcing a feature design or manifest. Create the smallest durable artifact set that preserves traceability.
 
 ## Guardrails
-No implementation or dispatch during brainstorming unless explicitly authorized. Do not force a design document for a tiny fully specified change. Do not call an upstream command as a prerequisite. Do not invent requirements or over-model a simple domain.
+
+No implementation or dispatch during brainstorming unless explicitly authorized. Do not invent requirements or over-model a simple domain. Agents may propose artifact changes but cannot silently rewrite approved requirements, designs, or ADRs.

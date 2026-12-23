@@ -4,12 +4,19 @@ task:
   title: Replace with an independently acceptable deliverable
   type: implementation
   parent_id: null
+  feature_id: FEAT-001
+  repository: frontend
   status: draft
   priority: medium
   scope:
     in: []
     out: []
-  requirements: []
+  requirements: [FR-001]
+  design_refs:
+    - project-docs/features/FEAT-001/design.md
+  implementation_refs:
+    - docs/implementation/FEAT-001/implementation.md
+  adr_refs: []
   acceptance_criteria:
     - id: AC-001
       description: "Describe an observable outcome."
