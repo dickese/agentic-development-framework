@@ -1,20 +1,27 @@
 schema_version: "1.0"
 id: feature-development
-description: "Human-approved feature delivery with parallel implementation only where contracts and ownership are independent."
+description: "Human-approved feature delivery with isolated parallel task worktrees, serialized integration, feature-level PR delivery, and safe cleanup."
 phases:
   - id: analyze
     steps: [load-approved-requirements, identify-constraints, confirm-acceptance]
   - id: design
-    steps: [define-technical-contracts, identify-task-dependencies]
+    steps: [define-technical-contracts, identify-task-dependencies, define-write-ownership, identify-parallel-boundaries]
     approval_gate: true
+  - id: prepare
+    steps: [create-feature-branch, register-task-worktrees, record-base-commits]
   - id: implement
-    steps: [implement-independent-backend, implement-independent-frontend]
+    steps: [allocate-isolated-task-worktrees, implement-independent-tasks, verify-task-acceptance-criteria, independent-review-if-required, commit-completed-task]
     parallelism: conditional
   - id: integrate
-    steps: [integrate-deliverables, resolve-contract-mismatches]
+    steps: [serialize-task-branch-merges, check-target-freshness, resolve-conflicts-with-review, run-integration-checks, record-integration-evidence]
+    parallelism: sequential
   - id: verify
-    steps: [run-risk-profile-checks, review-evidence, visual-check-if-applicable]
+    steps: [run-feature-risk-profile-checks, review-feature-evidence, visual-check-if-applicable]
+  - id: deliver
+    steps: [create-or-update-feature-pull-request, publish-required-agent-review-check, evaluate-risk-based-merge-policy, merge-when-eligible]
+  - id: cleanup
+    steps: [reconcile-execution-sessions, verify-worktree-cleanliness-and-commit-reachability, remove-eligible-worktrees, delete-integrated-task-branches-separately, record-cleanup-audit]
   - id: accept
-    steps: [human-acceptance]
-    approval_gate: true
+    steps: [record-task-and-feature-acceptance, update-issue-and-delivery-state]
+    approval_gate: conditional
 on_scope_change: pause-and-request-human-approval

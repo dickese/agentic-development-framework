@@ -87,3 +87,9 @@ skills:
   - id: risk-based-verification
     path: skills/global/risk-based-verification/SKILL.md
     version: 1.0.0
+  - id: git-delivery
+    path: skills/global/git-delivery/SKILL.md
+    version: 1.0.0
+  - id: worktree-management
+    path: skills/global/worktree-management/SKILL.md
+    version: 1.0.0

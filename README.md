@@ -24,10 +24,18 @@ A reusable, human-governed framework for planning and orchestrating software dev
 - specifications/architecture: framework architecture, skill governance, selection, and policy.
 - specifications/schemas: machine-readable task, context, execution, and skill contracts.
 - workflow-templates: reusable workflows, independent of task instances.
-- skills/global: framework-owned canonical skills (discovery, planning, implementation, frontend, and quality).
+- skills/global: framework-owned canonical skills (discovery, planning, implementation, delivery, and quality).
 - skills/adapters: runtime/platform-specific integration guidance.
 - skills/registry.yaml: canonical skill inventory; detailed metadata lives once in each skill's YAML frontmatter.
 - templates: canonical durable artifact templates.
+
+## Git and workspace lifecycle
+
+Git delivery is task- and feature-aware: a verified/reviewed task receives a coherent commit, parallel task branches integrate serially into a feature branch, and a feature-level PR is the default merge boundary. Merge eligibility is risk-based.
+
+Managed Git worktrees have an explicit lifecycle. The orchestrator owns registration, integration coordination, cleanup eligibility, and removal. Dirty, active, unmerged, persistent, or ambiguous worktrees are retained rather than force-removed.
+
+See [Git Delivery Policy](specifications/architecture/git-delivery.md), [Worktree Lifecycle Policy](specifications/architecture/worktree-lifecycle.md), and the [commit](templates/commit-message.md) and [PR](templates/pull-request.md) templates.
 
 ## Skill system
 
