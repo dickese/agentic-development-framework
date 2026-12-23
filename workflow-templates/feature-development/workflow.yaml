@@ -3,9 +3,9 @@ id: feature-development
 description: "Human-approved feature delivery with isolated parallel task worktrees, serialized integration, feature-level PR delivery, and safe cleanup."
 phases:
   - id: analyze
-    steps: [load-approved-requirements, identify-constraints, confirm-acceptance]
+    steps: [load-feature-manifest-if-present, resolve-approved-requirements, identify-constraints, confirm-acceptance]
   - id: design
-    steps: [define-technical-contracts, identify-task-dependencies, define-write-ownership, identify-parallel-boundaries]
+    steps: [create-or-update-feature-design, record-material-decisions-as-adrs, define-cross-repository-contracts, create-repository-implementation-specs, identify-task-dependencies, define-write-ownership, identify-parallel-boundaries, update-feature-manifest]
     approval_gate: true
   - id: prepare
     steps: [create-feature-branch, register-task-worktrees, record-base-commits]
@@ -24,4 +24,5 @@ phases:
   - id: accept
     steps: [record-task-and-feature-acceptance, update-issue-and-delivery-state]
     approval_gate: conditional
+on_source_artifact_change: run-traceability-impact-analysis-and-reconcile-dependent-tasks
 on_scope_change: pause-and-request-human-approval

@@ -1,16 +1,16 @@
 ---
 id: task-planning
-version: 1.0.0
+version: 1.1.0
 category: planning
-purpose: Convert a human-approved solution into an adaptive, dependency-aware framework task graph.
+purpose: Convert a human-approved feature design into an adaptive, dependency-aware task graph with traceable source artifacts.
 triggers: [approved-solution-needs-task-graph]
 exclusions: [planning-not-requested]
 prerequisites: [skill:solution-design]
-outputs: [framework-task-specifications, dependency-graph, dispatch-proposal]
+outputs: [framework-task-specifications, dependency-graph, feature-manifest-update, dispatch-proposal]
 conflicts: []
 context:
   priority: conditional
-  estimated_tokens: 1500
+  estimated_tokens: 1700
 sources:
   - repo: https://github.com/mattpocock/skills
     concepts: [to-tickets, implementation-planning]
@@ -23,17 +23,21 @@ sources:
 # Task Planning
 
 ## Preconditions
-The solution direction and relevant scope are approved by the human, and the human has asked for planning. Do not infer permission to plan from a brainstorming conversation.
+
+The requirement and solution direction are approved by the human, and the human has asked for planning. Do not infer permission to plan from a brainstorming conversation.
 
 ## Procedure
-1. Preserve approved scope, decisions, constraints, and acceptance criteria verbatim where possible.
-2. Identify independently acceptable deliverables. Use one task for cohesive work that shares ownership, context, and acceptance.
-3. Split only for a real deliverable, ownership/capability, dependency, context, risk, release, or parallelism boundary. Keep commands, edits, tests, and small refinements as steps.
-4. Define task-level acceptance criteria, dependencies, required artifacts, and write ownership. Detect cycles and unsafe concurrent writes.
-5. Select an appropriate workflow template and capability requirements. Keep executor assignment dynamic unless explicitly fixed by the human.
-6. Estimate risk and verification requirements. Include integration work as a phase unless it is independently acceptable.
-7. Generate task files only with templates/task.yaml and validate against specifications/schemas/task.schema.json. Preserve established project task IDs and paths.
-8. Present the graph, rationale for task boundaries, dependencies, risks, and dispatch proposal for human approval.
+
+1. Read the Feature Manifest and resolve its approved requirements, feature design, and relevant ADRs. If the feature spans repositories, identify each repository that owns an implementation boundary.
+2. Create or update one repository-scoped Implementation Specification per participating repository using `templates/implementation-spec.md`. Keep it focused on how that repository realizes the approved cross-repository design.
+3. Define task boundaries from independently acceptable deliverables, ownership/capability, dependencies, context, risk, release, and parallelism. Do not mechanically create one task per implementation document or component.
+4. Each task must identify its feature (when applicable), owning repository, relevant requirement IDs, design references, implementation-spec reference, ADR references, acceptance criteria, dependencies, and write ownership.
+5. Detect dependency cycles and unsafe concurrent writes. Select workflow templates and capability requirements; keep executor assignment dynamic unless explicitly fixed by the human.
+6. Estimate risk and verification requirements. Integration remains a phase unless it is independently acceptable.
+7. Generate task files with `templates/task.yaml` and validate against `specifications/schemas/task.schema.json`. Preserve established project task IDs and paths.
+8. Update the Feature Manifest with the implementation specs and task references. Check that every task can trace back to a requirement and a relevant implementation/design source.
+9. Present the graph, task-boundary rationale, dependencies, risks, and dispatch proposal for human approval.
 
 ## Guardrails
-Do not dispatch before explicit approval. Do not create a task per file, function, test, or upstream plan bullet. Do not invent new artifact formats. Do not let an upstream planner override framework granularity or approval gates.
+
+Do not dispatch before explicit approval. Do not create a task per file, function, test, or upstream plan bullet. Do not duplicate full requirements/design text into task files; use stable references and concise task-specific acceptance criteria. Do not let an upstream planner override framework granularity or approval gates.

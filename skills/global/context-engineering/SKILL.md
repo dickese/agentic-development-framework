@@ -1,6 +1,6 @@
 ---
 id: context-engineering
-version: 1.0.0
+version: 1.1.0
 category: core
 purpose: Compile the smallest sufficient, reproducible, task-specific context package while preserving all controlling constraints.
 triggers: [all-framework-managed-work]
@@ -23,17 +23,17 @@ sources:
 # Context Engineering
 
 ## Compile
-1. Start from the approved task version, current phase/step, and acceptance criteria.
-2. Include P0: objective, scope, acceptance, explicit constraints, approved decisions, and current instructions.
+1. Start from the approved task version, current phase/step, and acceptance criteria. Resolve its Feature Manifest when present.
+2. Include P0: objective, scope, acceptance, explicit constraints, approved decisions, and current instructions. Preserve source links to requirement IDs and the task's implementation specification.
 3. Include P1: relevant dependency outputs, contracts, source paths/symbols, project conventions, and selected project skills.
-4. Include P2 only when needed: architecture docs, ADRs, build/test instructions, and relevant global skills.
+4. Include P2 only when needed: relevant sections of the feature design, ADRs, architecture docs, build/test instructions, and relevant global skills. Do not load unrelated repository implementation specs.
 5. Include P3 only when it resolves a current uncertainty: concise prior attempt findings, not transcripts.
 6. Prefer workspace inspection and targeted retrieval over copying broad code. If CodeGraph is available, query only relevant symbols, call paths, and impact neighborhoods; corroborate results against source.
 7. Retrieve iteratively: form a narrow query, inspect candidate relevance and missing context, refine only when evidence reveals a gap, and stop when sufficient context is available or the context budget is reached. Do not impose a universal fixed number of retrieval cycles.
 8. Exclude unrelated history, secrets, personal data, large raw logs, and irrelevant skill bodies.
 9. Select compact, standard, or extended budget. Reserve room for tool output and reasoning; do not use a fixed universal token ratio.
 10. Record included sources, versions, hashes where available, exclusions/omissions, workspace identity, and selected skill IDs/versions.
-11. Recompile when task version, workspace, phase, or relevant source changes materially.
+11. Recompile when task version, workspace, phase, or relevant source changes materially. If a referenced requirement, design, ADR, or implementation spec changes, run traceability impact analysis before continuing.
 
 ## Handoff
 Pass source/destination task IDs, status, concise summary, contracts, artifact references, verification evidence, unresolved constraints, and next action. Pass durable knowledge, not full transcripts.
