@@ -1,0 +1,27 @@
+schema_version: "1.0"
+feature:
+  id: FEAT-001
+  title: Replace with feature name
+  status: draft
+  owner: null
+  requirements:
+    - id: FR-001
+      path: project-docs/requirements/FR-001-example.md
+      version: "1"
+  design:
+    path: project-docs/features/FEAT-001/design.md
+    version: "1"
+  adr_refs: []
+  implementations:
+    - id: IMPL-FEAT-001-BE
+      repository: backend
+      path: docs/implementation/FEAT-001/implementation.yaml
+      status: draft
+    - id: IMPL-FEAT-001-FE
+      repository: frontend
+      path: docs/implementation/FEAT-001/implementation.yaml
+      status: draft
+  tasks:
+    - id: TASK-001
+      path: .framework/tasks/TASK-001.yaml
+  updated_at: null

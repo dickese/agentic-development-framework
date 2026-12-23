@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dickese/agentic-development-framework/specifications/schemas/implementation-spec.schema.json",
+  "title": "Repository Implementation Specification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "implementation"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "feature_id", "repository", "repository_role", "status", "source_refs", "scope", "interfaces", "validation"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "feature_id": { "type": "string", "pattern": "^FEAT-[0-9]{3,}$" },
+        "repository": { "type": "string", "minLength": 1 },
+        "repository_role": { "enum": ["backend", "frontend", "mobile", "fullstack", "infrastructure", "other"] },
+        "status": { "enum": ["draft", "approved", "in_progress", "complete", "superseded"] },
+        "source_refs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["design", "requirements"],
+          "properties": {
+            "design": { "type": "string", "minLength": 1 },
+            "requirements": { "type": "array", "items": { "type": "string" } },
+            "adrs": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["in", "out"],
+          "properties": {
+            "in": { "type": "array", "items": { "type": "string" } },
+            "out": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "components": { "type": "array", "items": { "type": "string" } },
+        "interfaces": { "type": "array", "items": { "type": "string" } },
+        "data_and_state": { "type": "array", "items": { "type": "string" } },
+        "behavior_and_rules": { "type": "array", "items": { "type": "string" } },
+        "security_and_reliability": { "type": "array", "items": { "type": "string" } },
+        "validation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checks"],
+          "properties": {
+            "checks": { "type": "array", "items": { "type": "string" } },
+            "visual_verification": { "type": ["string", "null"] },
+            "contract_verification": { "type": ["string", "null"] }
+          }
+        },
+        "open_questions": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
