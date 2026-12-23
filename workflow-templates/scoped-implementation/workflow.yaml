@@ -1,13 +1,20 @@
 schema_version: "1.0"
 id: scoped-implementation
-description: "A bounded implementation task with focused validation."
+description: "A bounded implementation task with focused validation, task-level commit, and safe managed-worktree cleanup."
 phases:
   - id: prepare
-    steps: [load-task-context, inspect-relevant-code, confirm-write-scope]
+    steps: [load-task-context, inspect-relevant-code, confirm-write-scope, confirm-branch-and-worktree-ownership]
   - id: implement
     steps: [make-scoped-change]
   - id: verify
     steps: [run-targeted-checks, summarize-evidence]
   - id: review
     steps: [independent-review-if-required]
+  - id: commit
+    steps: [confirm-acceptance-criteria, inspect-task-owned-diff, create-task-commit, record-commit-evidence]
+  - id: handoff
+    steps: [stop-execution-session, handoff-branch-to-integration-coordinator]
+  - id: cleanup
+    steps: [check-integration-and-worktree-state, remove-only-if-eligible, record-cleanup-result]
+    conditional: framework-managed-ephemeral-worktree
 on_scope_change: pause-and-request-human-approval
