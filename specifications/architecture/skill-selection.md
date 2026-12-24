@@ -34,6 +34,8 @@ Load only the four skills marked `always` in the registry: framework-operating-c
 | Auth, privacy, secrets, or trust boundaries | security-review |
 | Material latency/throughput concern | performance-review |
 | Review or acceptance | code-review; risk-based-verification |
+| GitHub Issue is the work intake, needs triage, creation/update, or lifecycle synchronization | github-issue-workflow |
+| Task commit, feature integration, PR, or merge decision | git-delivery |
 | Any requested durable framework artifact | framework-artifact-authoring |
 
 ## Conflict handling
@@ -46,6 +48,7 @@ Load only the four skills marked `always` in the registry: framework-operating-c
 - Minimality must not remove validation, security controls, accessibility, error handling, or acceptance criteria.
 - UI design reference sources are not loaded for backend-only tasks.
 - CodeGraph output is a retrieval aid and must be corroborated against current source.
+- GitHub Issue state, labels, and assignment never override approved framework artifacts or human approval gates.
 
 ## Context budget
 Use compact, standard, or extended profiles from context-engineering.md. Select fewer skills when content overlaps. Prefer one canonical skill with links to supporting methods over loading near-duplicates. Budget overflow requires pruning or targeted retrieval, never silently dropping P0 constraints.
