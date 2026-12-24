@@ -24,4 +24,11 @@ feature:
   tasks:
     - id: TASK-001
       path: .framework/tasks/TASK-001.yaml
+  tracking:
+    github:
+      repository: owner/repository
+      issues:
+        - number: 123
+          url: https://github.com/owner/repository/issues/123
+          role: primary
   updated_at: null
