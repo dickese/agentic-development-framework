@@ -4,7 +4,7 @@ A reusable, human-governed framework for planning and coordinating software deve
 
 ## Project status
 
-**Foundation / specification stage.** This repository defines framework concepts, contracts, reusable workflows, and canonical skills. The Framework includes logical Core and Orchestrator responsibilities; it does not itself replace the agent/session/model/tool execution environment supplied by a Runtime.
+**Foundation / specification stage.** This repository defines framework concepts, contracts, reusable workflows, and canonical skills. The current working architecture separates logical Core and Orchestrator responsibilities inside the Framework from the agent/session/model/tool execution environment supplied by an external Runtime. This ownership model remains under evaluation; the Orchestrator engine and deployment topology are undecided.
 
 ## Design principles
 
@@ -22,7 +22,7 @@ A reusable, human-governed framework for planning and coordinating software deve
 
 ## Architecture ownership
 
-See [Ownership Boundaries and Issue #5 Migration](specifications/architecture/ownership-and-issue-5-migration.md) for the authoritative Core/Orchestrator/Runtime responsibility split and the migration assessment of the OpenCode runtime branch. The document records ownership direction only; it deliberately leaves the Orchestrator engine and implementation technology undecided.
+See [Ownership Boundaries and Issue #5 Migration](specifications/architecture/ownership-and-issue-5-migration.md) for the provisional Core/Orchestrator/Runtime responsibility split and migration assessment of the OpenCode runtime branch. This is a working baseline for evaluation, not a final ADR; the Orchestrator engine and implementation technology remain undecided.
 
 ## Repository map
 
