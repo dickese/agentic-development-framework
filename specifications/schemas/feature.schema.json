@@ -65,6 +65,33 @@
             }
           }
         },
+        "tracking": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "github": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["repository", "issues"],
+              "properties": {
+                "repository": { "type": "string", "minLength": 1 },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["number", "url", "role"],
+                    "properties": {
+                      "number": { "type": "integer", "minimum": 1 },
+                      "url": { "type": "string", "format": "uri" },
+                      "role": { "enum": ["primary", "related", "follow_up"] }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "updated_at": { "type": ["string", "null"], "format": "date-time" }
       }
     }

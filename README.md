@@ -22,7 +22,7 @@ A reusable, human-governed framework for planning and orchestrating software dev
 ## Repository map
 
 - specifications/architecture: framework architecture, skill governance, selection, and policy.
-- specifications/schemas: machine-readable task, context, execution, and skill contracts.
+- specifications/schemas: machine-readable task, context, execution, feature, and skill contracts.
 - workflow-templates: reusable workflows, independent of task instances.
 - skills/global: framework-owned canonical skills (discovery, planning, implementation, delivery, and quality).
 - skills/adapters: runtime/platform-specific integration guidance.
@@ -36,6 +36,14 @@ Git delivery is task- and feature-aware: a verified/reviewed task receives a coh
 Managed Git worktrees have an explicit lifecycle. The orchestrator owns registration, integration coordination, cleanup eligibility, and removal. Dirty, active, unmerged, persistent, or ambiguous worktrees are retained rather than force-removed.
 
 See [Git Delivery Policy](specifications/architecture/git-delivery.md), [Worktree Lifecycle Policy](specifications/architecture/worktree-lifecycle.md), and the [commit](templates/commit-message.md) and [PR](templates/pull-request.md) templates.
+
+## GitHub Issue integration
+
+GitHub Issues are the work-tracking and discussion layer; framework artifacts remain the source of truth for approved requirements, design, decisions, task scope, and acceptance criteria. Issues link to Feature Manifests, task IDs, PRs, and commits without replacing the canonical artifact chain. The optional `feature.tracking.github` field in a Feature Manifest records issue references.
+
+The dedicated `github-issue-workflow` skill handles intake, classification, artifact linking, lifecycle synchronization, context handoff, drift, and closure. It is loaded only when an issue is part of the work; it is not an always-on skill. Issue mutations require explicit authorization or an approved delegated workflow.
+
+See [GitHub Issue Integration Policy](specifications/architecture/github-issue-integration.md).
 
 ## Skill system
 
@@ -62,7 +70,7 @@ Feature work uses a small, linked artifact chain rather than a separate document
 
 `Requirement (WHAT/WHY) → Feature Design + relevant ADRs (cross-repository HOW) → Implementation Specification per repository (repo-local HOW) → Task (bounded executable outcome)`.
 
-A `feature.yaml` manifest is the index connecting these artifacts and task files; it does not duplicate their content. Small changes may omit the feature-level documents when they add no value. See [Artifact Traceability](specifications/architecture/artifact-traceability.md) and the templates for [Feature Manifest](templates/feature.yaml), [Feature Design](templates/feature-design.md), and [Implementation Specification](templates/implementation-spec.md).
+A `feature.yaml` manifest is the index connecting these artifacts and task files; it does not duplicate their content. Optional GitHub Issue references live under `feature.tracking.github`; they provide external tracking links, not a new authority layer. Small changes may omit the feature-level documents when they add no value. See [Artifact Traceability](specifications/architecture/artifact-traceability.md) and the templates for [Feature Manifest](templates/feature.yaml), [Feature Design](templates/feature-design.md), and [Implementation Specification](templates/implementation-spec.md).
 
 ## Core concepts
 

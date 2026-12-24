@@ -93,6 +93,9 @@ skills:
   - id: git-delivery
     path: skills/global/git-delivery/SKILL.md
     version: 1.0.0
+  - id: github-issue-workflow
+    path: skills/global/github-issue-workflow/SKILL.md
+    version: 1.0.0
   - id: worktree-management
     path: skills/global/worktree-management/SKILL.md
     version: 1.0.0

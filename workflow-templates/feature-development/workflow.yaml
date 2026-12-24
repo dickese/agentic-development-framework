@@ -3,14 +3,14 @@ id: feature-development
 description: "Human-approved feature delivery with isolated parallel task worktrees, serialized integration, feature-level PR delivery, and safe cleanup."
 phases:
   - id: analyze
-    steps: [load-feature-manifest-if-present, resolve-approved-requirements, identify-constraints, confirm-acceptance]
+    steps: [load-linked-github-issue-if-present, classify-issue-and-check-intake-completeness, load-feature-manifest-if-present, resolve-approved-requirements, identify-constraints, confirm-acceptance]
   - id: design
-    steps: [create-or-update-feature-design, record-material-decisions-as-adrs, define-cross-repository-contracts, create-repository-implementation-specs, identify-task-dependencies, define-write-ownership, identify-parallel-boundaries, update-feature-manifest]
+    steps: [create-or-update-feature-design, record-material-decisions-as-adrs, define-cross-repository-contracts, create-repository-implementation-specs, identify-task-dependencies, define-write-ownership, identify-parallel-boundaries, link-issue-and-update-feature-manifest]
     approval_gate: true
   - id: prepare
-    steps: [create-feature-branch, register-task-worktrees, record-base-commits]
+    steps: [create-feature-branch, register-task-worktrees, record-base-commits, synchronize-issue-dispatch-state-if-authorized]
   - id: implement
-    steps: [allocate-isolated-task-worktrees, implement-independent-tasks, verify-task-acceptance-criteria, independent-review-if-required, commit-completed-task]
+    steps: [allocate-isolated-task-worktrees, implement-independent-tasks, verify-task-acceptance-criteria, independent-review-if-required, commit-completed-task, report-material-blockers-to-linked-issue]
     parallelism: conditional
   - id: integrate
     steps: [serialize-task-branch-merges, check-target-freshness, resolve-conflicts-with-review, run-integration-checks, record-integration-evidence]
@@ -18,11 +18,12 @@ phases:
   - id: verify
     steps: [run-feature-risk-profile-checks, review-feature-evidence, visual-check-if-applicable]
   - id: deliver
-    steps: [create-or-update-feature-pull-request, publish-required-agent-review-check, evaluate-risk-based-merge-policy, merge-when-eligible]
+    steps: [create-or-update-feature-pull-request, link-pull-request-to-issue, publish-required-agent-review-check, evaluate-risk-based-merge-policy, merge-when-eligible]
   - id: cleanup
     steps: [reconcile-execution-sessions, verify-worktree-cleanliness-and-commit-reachability, remove-eligible-worktrees, delete-integrated-task-branches-separately, record-cleanup-audit]
   - id: accept
-    steps: [record-task-and-feature-acceptance, update-issue-and-delivery-state]
+    steps: [record-task-and-feature-acceptance, synchronize-issue-delivery-state, close-issue-only-when-acceptance-and-merge-conditions-are-met-and-authorized]
     approval_gate: conditional
 on_source_artifact_change: run-traceability-impact-analysis-and-reconcile-dependent-tasks
+on_issue_scope_change: pause-affected-tasks-and-run-traceability-impact-analysis
 on_scope_change: pause-and-request-human-approval
