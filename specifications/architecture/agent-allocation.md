@@ -2,7 +2,7 @@
 
 ## Ownership
 
-Framework Core owns the runtime-independent allocation policy and the capability requirements expressible in Task specifications. The Orchestrator executes the allocation procedure for each dispatch and records the selected profile and rationale on the Execution Attempt. Runtime adapters discover and report capabilities of the actual runtime environment; they do not choose which Task should run or own allocation policy.
+The proposed ownership baseline is that Framework Core owns the runtime-independent allocation policy and the capability requirements expressible in Task specifications. The Orchestrator executes the allocation procedure for each dispatch and records the selected profile and rationale on the Execution Attempt. Runtime adapters discover and report capabilities of the actual runtime environment; they do not choose which Task should run or own allocation policy. This responsibility split is under architectural evaluation; the implementation engine remains undecided.
 
 ## Principle
 
