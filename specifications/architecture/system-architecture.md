@@ -72,4 +72,4 @@ The Framework owns orchestration semantics but does not prescribe a specific orc
 
 Keep credentials in the runtime's secret store. Grant least-privilege workspace and tool access. Runtime prompts and agent instructions are advisory; mandatory governance must be enforced at guarded operation boundaries, not by prompt text alone.
 
-See [Task Model](task-model.md), [Agent Allocation](agent-allocation.md), [Execution Governance](execution-governance.md), [Runtime Adapter Contract](runtime-adapter-contract.md), and [Risk-Based Verification](verification.md).
+See [Ownership Boundaries and Issue #5 Migration](ownership-and-issue-5-migration.md), [Task Model](task-model.md), [Agent Allocation](agent-allocation.md), [Execution Governance](execution-governance.md), [Runtime Adapter Contract](runtime-adapter-contract.md), and [Risk-Based Verification](verification.md).
