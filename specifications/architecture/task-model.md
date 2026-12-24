@@ -1,13 +1,19 @@
 # Task Model
 
+## Ownership
+
+The Framework Core owns the authoritative Task definition, dependency semantics, Task lifecycle, and permitted Task transitions. The Orchestrator owns the lifecycle and durable records of individual Execution Attempts. A Runtime owns its native session/run lifecycle; its identifiers are references attached to an Attempt, not substitutes for Task or Attempt identity.
+
+The Core and Orchestrator are logical modules inside the Framework. This document does not prescribe whether they are separate processes or which persistence technology is used.
+
 ## Hierarchy
 
 - **Initiative (optional):** groups outcomes; not required for every task.
 - **Task:** independently acceptable deliverable with explicit scope and acceptance criteria.
 - **Phase:** major stage in a workflow, such as implementation or verification.
 - **Step:** bounded operation within a phase, such as editing a component or running a test.
-- **Execution attempt:** one concrete try at executing a task or step.
-- **Agent:** a dynamically assigned resource, not a fixed child of a task.
+- **Execution Attempt:** one concrete try at executing a Task or bounded step; owned by the Orchestrator.
+- **Agent:** a dynamically assigned runtime resource, not a fixed child or authoritative state owner of a Task.
 
 ## Adaptive granularity
 
@@ -32,27 +38,42 @@ Examples:
 
 Task type describes intent. Workflow template describes the process. Do not conflate them.
 
-## Lifecycle
+## Task lifecycle (Core-owned)
 
 `draft` → `ready` → `in_progress` → `review` → `done`.
 
 Additional states: `blocked`, `failed`, `cancelled`. State transitions require recorded reasons where they are not straightforward.
 
 - `ready`: approved and dependencies satisfied.
-- `in_progress`: an attempt is active.
+- `in_progress`: at least one authorized execution is active.
 - `review`: execution finished and evidence is awaiting verification/acceptance.
-- `done`: acceptance criteria are satisfied and acceptance is recorded.
+- `done`: acceptance criteria are satisfied and acceptance is recorded by Core.
 - `blocked`: cannot proceed due to a dependency, missing input, or environment issue.
-- `failed`: attempts exhausted or terminal failure declared; may be reopened by an explicit decision.
+- `failed`: attempts exhausted or terminal failure declared under Core policy; may be reopened by an explicit decision.
+- `cancelled`: work is intentionally stopped through an authorized decision.
 
-## Dependencies
+The Orchestrator may request a Task transition but cannot independently bypass Core validation or write authoritative Task state.
 
-Represent dependencies as directed edges with a relation and optional required artifacts. A task is dispatchable only when all blocking dependencies are satisfied. Detect cycles before approval.
+## Dependencies (Core-owned)
 
-## Attempts
+Represent dependencies as directed edges with a relation and optional required artifacts. A Task is dispatchable only when all blocking dependencies are satisfied. Detect cycles before approval. The Orchestrator consumes dependency readiness from Core; it does not redefine dependency semantics.
 
-Each retry creates a new attempt record. Preserve prior context manifests, executor identity, workspace/branch, logs, outputs, and verification evidence. Do not overwrite a failed attempt with a later successful one.
+## Execution Attempts (Orchestrator-owned)
+
+Each retry creates a new immutable Attempt record. Preserve:
+- Task ID and Task revision.
+- Attempt ID, attempt sequence, and dispatch/idempotency key.
+- Selected executor profile and adapter/runtime identity/version.
+- Runtime session/run reference(s), when exposed.
+- Context package ID/revision/hash.
+- Workspace/worktree reference and base revision.
+- Attempt status, timestamps, retry/recovery relationship and reason.
+- Collected outputs, evidence references, and reconciliation history.
+
+A Task may have zero, one, or many Attempts. Attempt status does not replace Task status. A Runtime session completion is an observation used to reconcile the Attempt; it is not itself Task acceptance.
 
 ## Change control
 
-The task owner may propose changes to scope, dependencies, or acceptance criteria. Material changes require human approval and a new task-spec version before dispatch continues.
+The Task owner may propose changes to scope, dependencies, or acceptance criteria. Material changes require human approval and a new Task-spec revision before dispatch continues. Existing Attempts remain bound to the revision and context with which they were dispatched.
+
+See [System Architecture](system-architecture.md), [Execution Governance](execution-governance.md), and [Runtime Adapter Contract](runtime-adapter-contract.md).
