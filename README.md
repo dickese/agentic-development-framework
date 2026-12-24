@@ -1,29 +1,30 @@
 # Agentic Development Framework
 
-A reusable, human-governed framework for planning and orchestrating software development work across multiple projects and execution runtimes.
+A reusable, human-governed framework for planning and coordinating software development work across projects and execution runtimes.
 
 ## Project status
 
-**Foundation / specification stage.** This repository defines framework concepts, contracts, reusable workflows, and canonical skills. It does not implement a standalone agent runtime or replace LoopForge.
+**Foundation / specification stage.** This repository defines framework concepts, contracts, reusable workflows, and canonical skills. The Framework includes logical Core and Orchestrator responsibilities; it does not itself replace the agent/session/model/tool execution environment supplied by a Runtime.
 
 ## Design principles
 
-1. **Human-owned planning:** the user owns requirement discovery, brainstorming, solution design, task decomposition, and approval.
-2. **Orchestrate approved work only:** the orchestrator manages dependencies, context handoff, executor allocation, execution, and verification after approval.
-3. **Reuse existing infrastructure:** prefer LoopForge for workflow execution, agents, sessions, workspaces, logs, artifacts, and approvals. Build adapters or missing policy logic only.
-4. **Runtime independence:** task definitions describe capabilities and outcomes, not a hard-coded executor.
-5. **Adaptive task granularity:** split work only when deliverables, ownership, context, risk, or parallelism justify independent tasks. Keep small operations as steps.
-6. **Dynamic allocation:** choose an available executor profile from required capabilities and operational constraints.
-7. **Risk-based verification:** scale evidence and review to impact, probability, and uncertainty.
-8. **Git-backed knowledge:** requirements, task specifications, decisions, project constraints, and reusable skills are versioned.
-9. **Bounded context:** compile task-specific context packages; pass artifacts and concise handoffs rather than entire conversations.
-10. **Evidence before acceptance:** a successful runtime execution is not equivalent to an accepted task.
+1. **Human-governed planning:** the user owns requirement discovery, brainstorming, solution design, material scope approval, and acceptance when required.
+2. **Framework-owned workflow semantics:** Core owns approved artifacts, Task definitions/dependencies/lifecycle, context and skill policy, governance, verification criteria, and acceptance authority.
+3. **Framework-owned execution coordination:** Orchestrator schedules approved work, allocates executors, manages Attempts, concurrency, dispatch, retry/recovery/reconciliation, and workspace/Git coordination under Core policy.
+4. **Runtime independence:** runtime adapters implement a stable contract; runtimes own native sessions, agents/subagents, model/tool execution, and runtime permissions.
+5. **Reuse-first, minimal implementation:** reuse runtime capabilities where useful, but do not delegate Framework workflow ownership to a runtime or duplicate capabilities without a demonstrated need.
+6. **Adaptive task granularity:** split work only when deliverables, ownership, context, risk, or parallelism justify independent tasks. Keep small operations as steps.
+7. **Dynamic allocation:** choose an available executor profile from required capabilities and operational constraints.
+8. **Risk-based verification:** scale evidence and review to impact, probability, and uncertainty.
+9. **Git-backed knowledge:** requirements, task specifications, decisions, project constraints, and reusable skills are versioned.
+10. **Bounded context:** compile task-specific context packages; pass artifacts and concise handoffs rather than entire conversations.
+11. **Evidence before acceptance:** successful runtime execution is not equivalent to an accepted Task.
 
 ## Repository map
 
-- specifications/architecture: framework architecture, skill governance, selection, and policy.
+- specifications/architecture: framework architecture, ownership, skill governance, selection, and policy.
 - specifications/schemas: machine-readable task, context, execution, feature, and skill contracts.
-- workflow-templates: reusable workflows, independent of task instances.
+- workflow-templates: reusable workflow descriptions, independent of runtime-specific execution mechanisms.
 - skills/global: framework-owned canonical skills (discovery, planning, implementation, delivery, and quality).
 - skills/adapters: runtime/platform-specific integration guidance.
 - skills/registry.yaml: canonical skill inventory; detailed metadata lives once in each skill's YAML frontmatter.
@@ -33,13 +34,13 @@ A reusable, human-governed framework for planning and orchestrating software dev
 
 Git delivery is task- and feature-aware: a verified/reviewed task receives a coherent commit, parallel task branches integrate serially into a feature branch, and a feature-level PR is the default merge boundary. Merge eligibility is risk-based.
 
-Managed Git worktrees have an explicit lifecycle. The orchestrator owns registration, integration coordination, cleanup eligibility, and removal. Dirty, active, unmerged, persistent, or ambiguous worktrees are retained rather than force-removed.
+The Orchestrator coordinates managed Git worktrees, integration, cleanup eligibility, and removal under Framework policy. Dirty, active, unmerged, persistent, or ambiguous worktrees are retained rather than force-removed.
 
 See [Git Delivery Policy](specifications/architecture/git-delivery.md), [Worktree Lifecycle Policy](specifications/architecture/worktree-lifecycle.md), and the [commit](templates/commit-message.md) and [PR](templates/pull-request.md) templates.
 
 ## GitHub Issue integration
 
-GitHub Issues are the work-tracking and discussion layer; framework artifacts remain the source of truth for approved requirements, design, decisions, task scope, and acceptance criteria. Issues link to Feature Manifests, task IDs, PRs, and commits without replacing the canonical artifact chain. The optional `feature.tracking.github` field in a Feature Manifest records issue references.
+GitHub Issues are the work-tracking and discussion layer; framework artifacts remain the source of truth for approved requirements, design, decisions, task scope, and acceptance criteria. Issues link to Feature Manifests, task IDs, PRs, and commits without replacing the canonical artifact chain. Optional GitHub tracking metadata in a Feature Manifest records issue references.
 
 The dedicated `github-issue-workflow` skill handles intake, classification, artifact linking, lifecycle synchronization, context handoff, drift, and closure. It is loaded only when an issue is part of the work; it is not an always-on skill. Issue mutations require explicit authorization or an approved delegated workflow.
 
@@ -52,9 +53,9 @@ The framework uses **canonical skills**, not wholesale upstream skill installati
 - Always-on core skills: framework operating contract, skill selection, context engineering, and minimal implementation.
 - Specialized skills load conditionally from task intent and lifecycle phase.
 - Skill metadata declares triggers, exclusions, prerequisites, outputs, conflicts, context cost, and source provenance.
-- The framework does not require slash commands such as upstream grilling commands. The agent should automatically load the canonical brainstorming/solution-design skill when the request matches.
-- Upstream command workflows, subagent orchestration, and microtask breakdown are not inherited when they conflict with human approval, LoopForge orchestration, framework task granularity, or artifact contracts.
-- Durable requirement briefs, ADRs, tasks, context packages, and handoffs must use framework templates and schemas.
+- Slash commands are optional; the agent should automatically load the canonical skill when the request matches.
+- Runtime-specific subagent orchestration is not inherited when it conflicts with Core governance or Framework-owned scheduling and Attempt management.
+- Durable requirement briefs, ADRs, Tasks, context packages, and handoffs use framework templates and schemas.
 
 See:
 - [Skill governance](specifications/architecture/skill-governance.md)
@@ -70,35 +71,35 @@ Feature work uses a small, linked artifact chain rather than a separate document
 
 `Requirement (WHAT/WHY) → Feature Design + relevant ADRs (cross-repository HOW) → Implementation Specification per repository (repo-local HOW) → Task (bounded executable outcome)`.
 
-A `feature.yaml` manifest is the index connecting these artifacts and task files; it does not duplicate their content. Optional GitHub Issue references live under `feature.tracking.github`; they provide external tracking links, not a new authority layer. Small changes may omit the feature-level documents when they add no value. See [Artifact Traceability](specifications/architecture/artifact-traceability.md) and the templates for [Feature Manifest](templates/feature.yaml), [Feature Design](templates/feature-design.md), and [Implementation Specification](templates/implementation-spec.md).
+A `feature.yaml` manifest is the index connecting these artifacts and task files; it does not duplicate their content. Optional GitHub Issue references provide external tracking links, not a new authority layer. Small changes may omit feature-level documents when they add no value. See [Artifact Traceability](specifications/architecture/artifact-traceability.md) and the templates for [Feature Manifest](templates/feature.yaml), [Feature Design](templates/feature-design.md), and [Implementation Specification](templates/implementation-spec.md).
 
 ## Core concepts
 
 - **Initiative (optional):** groups related outcomes.
-- **Task:** an independently acceptable deliverable.
-- **Phase:** a major stage in a task workflow.
-- **Step:** a bounded operation within a phase.
+- **Task:** a Core-owned, independently acceptable deliverable.
+- **Execution Attempt:** an Orchestrator-owned concrete execution try associated with a Task.
+- **Runtime session/run:** a Runtime-owned execution resource referenced by an Attempt.
 - **Agent role:** a reusable responsibility profile.
 - **Executor profile:** a runtime/model/tool configuration capable of fulfilling a role.
-- **Execution attempt:** one concrete run of a step or task, with its own context manifest and evidence.
 - **Context package:** a bounded, versioned set of task-relevant instructions, references, constraints, and artifacts.
-- **Verification profile:** checks selected according to task risk.
+- **Verification profile:** checks selected according to Task risk.
 
-## Initial integration target
+## Initial runtime integration
 
-LoopForge is the preferred execution backbone. OpenCode through the existing 9Router configuration is the first verified executor integration. Codex integration remains pending version- and environment-specific validation.
+OpenCode is the first Runtime integration target through a Framework-owned adapter. LoopForge is an optional future adapter. The Framework owns Task semantics and execution coordination independently of either runtime.
 
 ## Governance boundary
 
-The framework must not autonomously change approved scope, acceptance criteria, architecture decisions, or task decomposition. Any material change is proposed for human approval before execution continues.
+The Framework must not autonomously change approved scope, acceptance criteria, architecture decisions, or Task decomposition. Material changes are proposed for human approval before execution continues. Runtime success does not imply Task acceptance.
 
 ## Roadmap
 
 1. Establish specifications, schemas, templates, and canonical skills.
-2. Audit the installed LoopForge version and implement a minimal adapter.
-3. Add capability-based allocation and context compilation.
-4. Add risk-based verification, evidence collection, and recovery.
-5. Validate the skill system against a demo project only after the canonical library and selection rules are sufficiently stable.
+2. Align Core, Orchestrator, and Runtime ownership and contracts.
+3. Define the smallest Orchestrator implementation that satisfies scheduling, Attempt lifecycle, and recovery requirements.
+4. Integrate OpenCode through its Runtime Adapter and validate behavior against the installed version.
+5. Add other adapters only when a concrete project needs them.
+6. Validate the Framework against a demo project with UI and backend work, dependencies, review, and visual verification.
 
 ## Contributing
 
