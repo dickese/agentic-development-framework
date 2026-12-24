@@ -1,5 +1,9 @@
 # Agent Allocation
 
+## Ownership
+
+Framework Core owns the runtime-independent allocation policy and the capability requirements expressible in Task specifications. The Orchestrator executes the allocation procedure for each dispatch and records the selected profile and rationale on the Execution Attempt. Runtime adapters discover and report capabilities of the actual runtime environment; they do not choose which Task should run or own allocation policy.
+
 ## Principle
 
 Task specifications express required capabilities and constraints, not fixed runtime names. Resolve an executor dynamically at dispatch time.
@@ -17,13 +21,15 @@ Task specifications express required capabilities and constraints, not fixed run
 
 ## Allocation pipeline
 
-1. Extract required capabilities and constraints from the approved task and current step.
-2. Discover executor profiles that are available in the current environment.
+The Core defines the policy and interprets Task requirements. The Orchestrator performs the following procedure at dispatch time:
+
+1. Read the approved Task revision, current step, hard capability requirements, and preferences from Core.
+2. Discover available executor profiles through the selected Runtime Adapter using the Runtime Capability Model.
 3. Filter profiles that fail hard constraints: capability, authentication, tool access, workspace compatibility, policy, or concurrency.
 4. Score eligible profiles for quality, reliability, availability, latency, and cost.
-5. Select a profile and record the reason.
-6. Verify workspace isolation and dispatch limits.
-7. Dispatch and record the chosen profile in the execution attempt.
+5. Select a profile and record the reason, capability snapshot, and adapter/runtime version on the Attempt.
+6. Check Framework dispatch authorization and workspace/concurrency constraints before dispatch.
+7. Request execution through the selected adapter.
 
 Illustrative score: `score = wC·capability + wQ·quality + wR·reliability + wA·availability − wL·latency − wK·cost`. Hard constraints are filters, not weighted preferences.
 
@@ -33,7 +39,7 @@ Roles describe responsibilities (planner, backend developer, frontend developer,
 
 ## Parallelism
 
-Parallelize only independent work with stable interfaces. Backend and frontend tasks may run concurrently after the contract is agreed. Do not allow concurrent writes to the same files. Use isolated worktrees/workspaces and an explicit integration step where needed.
+The Orchestrator schedules only independent work with stable interfaces. Parallelize only when dependencies, workspace isolation, concurrency limits, and write scopes permit it. Backend and frontend tasks may run concurrently after the contract is agreed. Do not allow concurrent writes to the same files. Use isolated worktrees/workspaces and an explicit integration step where needed.
 
 Typical policy:
 - Small scoped fix: one executor.
@@ -43,8 +49,6 @@ Typical policy:
 
 ## Fallback
 
-Fallback is allowed only to a profile that satisfies the same hard constraints and has equivalent permissions. Record fallback reason and profile. Never silently downgrade required verification or security capability.
+The Orchestrator may select a fallback only if it satisfies the same hard constraints and equivalent permissions. Record fallback reason and profile. Never silently downgrade required verification or security capability.
 
-## Initial integration status
-
-OpenCode through the configured 9Router endpoint is the first verified executor path. Codex execution through LoopForge is pending a separate validation of authentication, runtime, workspace, tool behavior, and subscription compatibility.
+See [Runtime Capability Model](runtime-capability-model.md) and [Execution Governance](execution-governance.md).
