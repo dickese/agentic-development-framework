@@ -29,4 +29,6 @@ Run visual checks when UI behavior or appearance changed, or when acceptance cri
 
 ## Acceptance
 
+See [Execution Governance](execution-governance.md) for enforcement at the acceptance boundary.
+
 A successful workflow run is not task completion. Transition to \`done\` only when required acceptance criteria are met and the required approval is recorded. A task may be accepted after its task-level checks and review pass; it does not need to wait for the parent feature PR to merge unless its acceptance policy explicitly requires release integration. Failed checks return the task to a bounded refinement step or a new attempt.

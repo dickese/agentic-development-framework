@@ -1,5 +1,7 @@
 # OpenCode Adapter Guidance
 
+OpenCode is the first runtime adapter. Follow the [Runtime Adapter Contract](../../../specifications/architecture/runtime-adapter-contract.md), [Runtime Capability Model](../../../specifications/architecture/runtime-capability-model.md), and [Execution Governance](../../../specifications/architecture/execution-governance.md). Reuse native agents, sessions, permissions, and worktrees.
+
 Treat OpenCode as an executor behind a runtime-neutral capability profile. Configure endpoint, model, authentication, and permissions outside Git. Validate workspace access, shell/tool behavior, timeouts, cancellation, and artifact capture. Record actual profile and runtime session per attempt.
 
 The first verified path uses OpenCode through a local 9Router OpenAI-compatible endpoint. Endpoint and model identifiers remain environment configuration, not framework constants. Never commit credentials. Fallback only to a profile satisfying the same hard constraints.

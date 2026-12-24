@@ -42,7 +42,7 @@ A skill may produce working notes during reasoning, but must not create an alter
 A task is an independently acceptable deliverable. Phases and steps are used for internal sequencing. Do not create a task for every prompt, command, file edit, test, or CSS adjustment. Apply adaptive-granularity rules in task-model.md.
 
 ## Human governance
-The human owns requirement decisions, solution direction, architecture decisions, task decomposition, scope, and approval. Skills can interrogate, challenge, research, and recommend; they cannot silently approve or dispatch work. Upstream subagent orchestration must not compete with LoopForge/framework orchestration.
+The human owns requirement decisions, solution direction, architecture decisions, task decomposition, scope, and approval. Skills can interrogate, challenge, research, and recommend; they cannot silently approve or dispatch work. Subagent workflows remain subject to [Framework Core execution governance](execution-governance.md).
 
 ## Context discipline
 Every selected skill declares purpose, triggers, exclusions, dependencies, outputs, estimated context cost, and provenance. Prerequisites use `skill:<id>` for a registered skill dependency and `condition:<name>` for a task/runtime precondition; these two kinds must never be conflated. The context compiler includes a short skill manifest plus only selected skill bodies. Long references are fetched on demand. Record selected skill IDs and versions in the execution attempt manifest.

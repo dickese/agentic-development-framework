@@ -55,4 +55,6 @@ Each retry creates a new attempt record. Preserve prior context manifests, execu
 
 ## Change control
 
+See [Execution Governance](execution-governance.md) for dispatch and transition controls and the [Runtime Adapter Contract](runtime-adapter-contract.md) for execution identity and reconciliation.
+
 The task owner may propose changes to scope, dependencies, or acceptance criteria. Material changes require human approval and a new task-spec version before dispatch continues.

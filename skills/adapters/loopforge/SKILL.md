@@ -1,5 +1,7 @@
 # LoopForge Adapter Guidance
 
+LoopForge is an optional future adapter. Any implementation follows the [Runtime Adapter Contract](../../../specifications/architecture/runtime-adapter-contract.md), [Runtime Capability Model](../../../specifications/architecture/runtime-capability-model.md), and [Execution Governance](../../../specifications/architecture/execution-governance.md). Framework Core retains dispatch and acceptance authority.
+
 Audit the exact installed version/tag and matching API before implementation. Verify issues/tasks, workflows, runs, streams/events, artifacts, approvals, agents, executors, and workspaces. Do not assume current-main APIs exist in older releases.
 
 Map framework tasks to issues/tasks where supported, templates to reusable workflows, steps to supported nodes, attempts to run IDs, and evidence to artifact references. Keep framework task, LoopForge run, and executor session states distinct. Use idempotent dispatch, event updates where available, and periodic reconciliation.
@@ -16,4 +18,4 @@ Before dispatching a framework-managed task:
 5. Record omitted relevant candidates and why they were not loaded when that helps audit selection.
 6. Recompile when the task phase, task version, or relevant project context changes.
 
-LoopForge owns execution orchestration; upstream skills must not start competing agent/subagent orchestration. If the installed LoopForge version cannot inject dynamic skill context, use the narrowest supported context/artifact mechanism or a thin adapter. Do not patch internal databases or assume an API that is not documented for the installed version.
+Run only work authorized by Framework Core. If dynamic context injection is unavailable, use a supported context/artifact mechanism or refuse work that requires an unsupported capability. Do not patch internal databases or assume an undocumented API.

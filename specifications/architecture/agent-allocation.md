@@ -18,7 +18,7 @@ Task specifications express required capabilities and constraints, not fixed run
 ## Allocation pipeline
 
 1. Extract required capabilities and constraints from the approved task and current step.
-2. Discover executor profiles that are available in the current environment.
+2. Discover available executor profiles through the [runtime adapter contract](runtime-adapter-contract.md) using the [runtime capability model](runtime-capability-model.md).
 3. Filter profiles that fail hard constraints: capability, authentication, tool access, workspace compatibility, policy, or concurrency.
 4. Score eligible profiles for quality, reliability, availability, latency, and cost.
 5. Select a profile and record the reason.
@@ -44,7 +44,3 @@ Typical policy:
 ## Fallback
 
 Fallback is allowed only to a profile that satisfies the same hard constraints and has equivalent permissions. Record fallback reason and profile. Never silently downgrade required verification or security capability.
-
-## Initial integration status
-
-OpenCode through the configured 9Router endpoint is the first verified executor path. Codex execution through LoopForge is pending a separate validation of authentication, runtime, workspace, tool behavior, and subscription compatibility.

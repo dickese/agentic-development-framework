@@ -4,13 +4,13 @@ A reusable, human-governed framework for planning and orchestrating software dev
 
 ## Project status
 
-**Foundation / specification stage.** This repository defines framework concepts, contracts, reusable workflows, and canonical skills. It does not implement a standalone agent runtime or replace LoopForge.
+Framework Core defines runtime-neutral policies, reusable workflows, and canonical skills. OpenCode is the first integration target; LoopForge is an optional future adapter.
 
 ## Design principles
 
 1. **Human-owned planning:** the user owns requirement discovery, brainstorming, solution design, task decomposition, and approval.
 2. **Orchestrate approved work only:** the orchestrator manages dependencies, context handoff, executor allocation, execution, and verification after approval.
-3. **Reuse existing infrastructure:** prefer LoopForge for workflow execution, agents, sessions, workspaces, logs, artifacts, and approvals. Build adapters or missing policy logic only.
+3. **Reuse existing infrastructure:** use each runtime's native agents, sessions, permissions, workspaces, and execution facilities. Add only framework-specific integration logic.
 4. **Runtime independence:** task definitions describe capabilities and outcomes, not a hard-coded executor.
 5. **Adaptive task granularity:** split work only when deliverables, ownership, context, risk, or parallelism justify independent tasks. Keep small operations as steps.
 6. **Dynamic allocation:** choose an available executor profile from required capabilities and operational constraints.
@@ -53,7 +53,7 @@ The framework uses **canonical skills**, not wholesale upstream skill installati
 - Specialized skills load conditionally from task intent and lifecycle phase.
 - Skill metadata declares triggers, exclusions, prerequisites, outputs, conflicts, context cost, and source provenance.
 - The framework does not require slash commands such as upstream grilling commands. The agent should automatically load the canonical brainstorming/solution-design skill when the request matches.
-- Upstream command workflows, subagent orchestration, and microtask breakdown are not inherited when they conflict with human approval, LoopForge orchestration, framework task granularity, or artifact contracts.
+- Upstream workflows remain subject to human approval, execution governance, framework task granularity, and artifact contracts.
 - Durable requirement briefs, ADRs, tasks, context packages, and handoffs must use framework templates and schemas.
 
 See:
@@ -86,7 +86,9 @@ A `feature.yaml` manifest is the index connecting these artifacts and task files
 
 ## Initial integration target
 
-LoopForge is the preferred execution backbone. OpenCode through the existing 9Router configuration is the first verified executor integration. Codex integration remains pending version- and environment-specific validation.
+Framework Core hands execution to runtime-specific adapters through the [Runtime Adapter Contract](specifications/architecture/runtime-adapter-contract.md). The [Runtime Capability Model](specifications/architecture/runtime-capability-model.md) describes profiles; [Execution Governance](specifications/architecture/execution-governance.md) defines mandatory controls.
+
+See the [OpenCode adapter setup and limitations](adapters/opencode/README.md).
 
 ## Governance boundary
 
@@ -95,7 +97,7 @@ The framework must not autonomously change approved scope, acceptance criteria, 
 ## Roadmap
 
 1. Establish specifications, schemas, templates, and canonical skills.
-2. Audit the installed LoopForge version and implement a minimal adapter.
+2. Validate a minimal OpenCode adapter against the installed runtime and the contract.
 3. Add capability-based allocation and context compilation.
 4. Add risk-based verification, evidence collection, and recovery.
 5. Validate the skill system against a demo project only after the canonical library and selection rules are sufficiently stable.

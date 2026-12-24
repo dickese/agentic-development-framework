@@ -12,7 +12,7 @@ Provide a reusable control plane for human-governed software delivery across pro
 4. **Orchestrator:** dispatches only approved, dependency-ready tasks; manages retries, context handoffs, executor allocation, worktree ownership, integration coordination, and state reconciliation.
 5. **Context compiler:** builds bounded, versioned context packages for each execution step or attempt.
 6. **Capability registry and allocator:** matches task needs to available executor profiles.
-7. **Execution backbone:** LoopForge provides workflow runtime, agents, sessions, workspaces, logs, artifacts, and approvals where supported.
+7. **Runtime adapters:** Framework Core invokes the [Runtime Adapter Contract](runtime-adapter-contract.md). Adapters map it to native mechanisms. OpenCode is first; LoopForge is optional. Core retains [execution governance](execution-governance.md).
 8. **Verification and acceptance:** gathers evidence, applies risk-based checks, and requests human acceptance where required.
 9. **Git delivery and workspace lifecycle:** applies task commit, feature integration, PR/merge, and safe worktree cleanup policies.
 
@@ -37,13 +37,13 @@ Executors cannot redefine acceptance criteria or expand scope. Requirements, fea
 
 ## Reuse-first policy
 
-Before implementing a capability, inspect LoopForge's installed version and documented interfaces. Reuse native workflow, agent, runtime, workspace, approval, logging, and artifact features. Add a thin adapter only where required. Do not duplicate process, session, sandbox, or scheduler infrastructure without demonstrated gaps.
+Audit the installed runtime and supported interfaces. Reuse native agents, sessions, workspaces, permissions, and evidence facilities. Add only framework-specific integration where required.
 
 ## State separation
 
 Keep these state machines distinct:
 - Framework task lifecycle.
-- LoopForge workflow/run/node lifecycle.
+- Runtime run lifecycle.
 - Executor session lifecycle.
 - Managed worktree lifecycle.
 - Git branch/PR delivery state.
@@ -58,7 +58,7 @@ See [Git Delivery Policy](git-delivery.md) and [Worktree Lifecycle Policy](workt
 
 ## Reliability
 
-Use idempotent dispatch keys, persist attempt identifiers, reconcile state from the execution backbone, retain attempt history, and make retries explicit. Never infer success solely from a missing event or timeout. Git integration and cleanup operations must be serialized where they mutate shared state and must be safely reconcilable after partial failure.
+Use idempotent dispatch keys, persist attempt identifiers, reconcile state through the adapter, retain attempt history, and make retries explicit. Never infer success solely from a missing event or timeout. Git integration and cleanup operations must be serialized where they mutate shared state and must be safely reconcilable after partial failure.
 
 ## Security
 

@@ -11,7 +11,7 @@
 - Useful capabilities: brainstorming, approved-plan execution, TDD, systematic debugging, review, verification-before-completion, Git worktree and branch hygiene.
 - Canonical destinations: brainstorming, solution-design, task-planning, incremental-implementation, test-driven-development, systematic-debugging, code-review, risk-based-verification, collaboration adapters.
 - Adopt: clear procedures, short feedback loops, evidence-based completion, root-cause debugging, inspect existing context before asking, and skip heavyweight design/planning artifacts for a tiny self-contained change.
-- Exclude: upstream orchestration and subagent delegation as the framework already assigns orchestration to LoopForge; one-microtask-per-step decomposition; mandatory upstream command sequence; universal mandatory brainstorming/design docs for trivial changes.
+- Exclude: upstream orchestration that bypasses Framework Core; one-microtask-per-step decomposition; mandatory upstream command sequence; universal mandatory brainstorming/design docs for trivial changes.
 - Procedure-level review completed for brainstorming, TDD, systematic-debugging, and verification-before-completion. TDD remains conditional by change/testability; verification requires fresh evidence but uses project-pinned checks.
 - Review: source skills may be revised independently; re-audit before importing further methods.
 
@@ -40,7 +40,7 @@
 - Canonical destinations: context-engineering, technical-research, security-review, risk-based-verification, and future project-specific skill candidates.
 - Adopt selectively: search-first reuse research; iterative retrieval; context-budget awareness; project-scoped, evidence-backed learning concepts; security practices; verification loops; and portability lessons. Add these behaviors to technical-research, context-engineering, security-review, and risk-based-verification rather than importing a parallel harness.
 - Exclude by default: automatic hook installation, global rules, memory persistence, MCP server enablement, agent definitions, and orchestration workflows. Learning/instinct capture must be project-scoped, evidence-backed, confidence-aware, reviewed, and explicitly approved before promotion into canonical skills. Each runtime component requires a separate need, compatibility review, security review, and explicit project-level decision.
-- Critical boundary: ECC's harness-specific automation must not override framework human approval, LoopForge execution ownership, or the canonical artifact contract. ECC's 15-minute micro-unit heuristic is not adopted; task boundaries remain governed by task-model.md.
+- Critical boundary: ECC's harness-specific automation must respect human approval, execution governance, and the canonical artifact contract. ECC's 15-minute micro-unit heuristic is not adopted; task boundaries remain governed by task-model.md.
 - Individual ECC skills inspected in this pass: search-first, security-review, verification-loop, codebase-onboarding, context-budget, iterative-retrieval, continuous-learning-v2, and agentic-engineering. Reusable concepts are mapped above; harness commands, artifact writers, automatic hooks, model-role assignments, and fixed microtask rules are not copied. Remaining ECC skills and platform adapters are not exhaustively audited. Pin a release/commit before any future import; the upstream catalog and harness support are evolving quickly.
 
 ### colbymchenry/codegraph

@@ -4,12 +4,15 @@ All notable framework changes are recorded here.
 
 ## Unreleased
 
+- Define the runtime adapter contract, capability model, and execution governance; target OpenCode first and keep LoopForge optional.
+- Add an OpenCode 2.6.7 adapter with guarded dispatch, native child reviews, filesystem-backed attempt reconciliation, and operator-controlled evidence acceptance.
+
 - Add skill governance and skill-selection specifications with explicit authority, conflict, dependency, artifact, and context rules.
 - Add a versioned skill metadata schema, a single-source skill inventory, and provenance-aware context-package schema/template.
 - Replace shallow brainstorming, requirement discovery, task planning, context engineering, code review, and risk-based verification guidance with canonical procedures.
 - Add framework operating contract, solution design, domain modeling, technical research, codebase understanding, API design, incremental implementation, TDD, debugging, refactoring, frontend, UI/UX, accessibility, security, performance, visual verification, and minimal implementation skills.
 - Record upstream source provenance and classify CodeGraph as a tool/provider and Fragma-UI as a component reference rather than treating all sources as skills. Add skill-selection acceptance scenarios.
-- Preserve human-owned design and approval, framework artifact templates, adaptive task granularity, and LoopForge-owned orchestration.
+- Preserve human-owned design and approval, framework artifact templates, and adaptive task granularity.
 - Defer demo-project application until skill coverage and selection behavior are further audited.
 
 ## Initial foundation
