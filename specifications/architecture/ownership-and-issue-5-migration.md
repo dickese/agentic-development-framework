@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-This document records the Framework's current architectural ownership direction and a migration assessment for `feature/issue-5-opencode-runtime`.
+This document records a **provisional ownership baseline under evaluation** and a migration assessment for `feature/issue-5-opencode-runtime`.
 
-The ownership boundary is the agreed design direction for the Framework. It does **not** decide the Orchestrator's implementation engine, process topology, persistence technology, or whether any external orchestration primitive will be reused.
+The Core / Orchestrator / Runtime responsibility split is the working model used for comparison and documentation alignment; it is not a final Architecture Decision Record and does not irrevocably select deployment topology. It does **not** decide the Orchestrator's implementation engine, process topology, persistence technology, or whether any external orchestration primitive will be reused.
 
 This is a documentation and migration-planning artifact only. It does not authorize code refactoring, branch deletion, branch merging, or runtime-engine selection.
 
@@ -40,11 +40,11 @@ This is a documentation and migration-planning artifact only. It does not author
 Target branch: `feature/issue-5-opencode-runtime`  
 Reviewed branch head: `e5a23f55e4990d15efaccc80888c3d91a1075269`
 
-The table describes the intended disposition if the Issue #5 work is later integrated. It is not an instruction to perform the migration now.
+The table describes the intended disposition if the Issue #5 work is later integrated. It is not an instruction to perform the migration now. Issue #5's original scope and acceptance criteria should also be revisited before implementation resumes: its current architecture-boundary text does not yet name the Orchestrator as the owner of Attempt lifecycle/scheduling, and its non-goal against building a generic scheduler must be clarified so it does not accidentally prohibit Framework-owned coordination.
 
 | Existing path / area on Issue #5 | Current responsibility observed | Target owner / disposition | Migration guidance |
 |---|---|---|---|
-| `specifications/architecture/system-architecture.md` | Describes Core, Orchestrator, adapters, runtime and state separation, but has some broad/overlapping ownership language. | Core + Orchestrator + Runtime boundary | Align with the ownership table in this document. Keep the Framework-owned Orchestrator and external Runtime distinction explicit. |
+| Issue #5 description / acceptance criteria | Defines Core ownership and adapter enforcement but does not explicitly establish the Orchestrator's Attempt/scheduling ownership; its non-goal discourages a generic scheduler. | Update issue scope after architecture review | Add the Core–Orchestrator boundary and clarify that the Framework may own minimal deterministic scheduling/Attempt coordination while reusing runtime execution primitives. Do not imply a decision to build a large generic engine. |\n| `specifications/architecture/system-architecture.md` | Describes Core, Orchestrator, adapters, runtime and state separation, but has some broad/overlapping ownership language. | Core + Orchestrator + Runtime boundary | Align with the ownership table in this document. Keep the Framework-owned Orchestrator and external Runtime distinction explicit. |
 | `specifications/architecture/task-model.md` | Defines Task lifecycle and Attempts, but Attempt authority is not explicit enough. | Task = Core; Attempt = Orchestrator | Keep Task schema/semantics in Core. Make Attempt an independently owned immutable execution record; runtime IDs are references. |
 | `specifications/architecture/agent-allocation.md` | Defines capability matching, scoring and fallback pipeline. | Policy = Core; allocation execution = Orchestrator; discovery = Adapter | Core owns requirements and policy. Orchestrator executes filtering/scoring/selection and records rationale. Adapter only discovers/reports capabilities. |
 | `specifications/architecture/runtime-adapter-contract.md` | Contract includes context delivery, dispatch, status, cancellation, evidence, workspace and reconciliation; adapter also appears responsible for dispatch gates and durable Attempt reconciliation. | Runtime Adapter boundary | Keep runtime capability discovery, context transport, dispatch, status, cancel, raw evidence collection and runtime-reference lookup. Move scheduler, retry policy, Attempt persistence/state transitions and workflow reconciliation authority to Orchestrator. Adapter reports runtime truth; it must not own the Attempt record. |
