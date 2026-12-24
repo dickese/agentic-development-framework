@@ -2,7 +2,7 @@
 
 ## Ownership
 
-The Framework Core owns the authoritative Task definition, dependency semantics, Task lifecycle, and permitted Task transitions. The Orchestrator owns the lifecycle and durable records of individual Execution Attempts. A Runtime owns its native session/run lifecycle; its identifiers are references attached to an Attempt, not substitutes for Task or Attempt identity.
+The proposed ownership baseline is that Framework Core owns the authoritative Task definition, dependency semantics, Task lifecycle, and permitted Task transitions; the Orchestrator owns the lifecycle and durable records of individual Execution Attempts. A Runtime owns its native session/run lifecycle; its identifiers are references attached to an Attempt, not substitutes for Task or Attempt identity. This boundary is under architectural evaluation and does not select an implementation engine or process topology.
 
 The Core and Orchestrator are logical modules inside the Framework. This document does not prescribe whether they are separate processes or which persistence technology is used.
 
