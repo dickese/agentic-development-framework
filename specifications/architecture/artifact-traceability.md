@@ -26,6 +26,10 @@ The Feature Manifest (`feature.yaml`) is the index for this chain. It contains I
 - Create ADRs only for material decisions with meaningful alternatives, consequences, or future migration implications.
 - Tasks remain the execution units. Do not introduce an additional mandatory Epic/Story layer.
 
+## External work tracking
+
+GitHub Issues may be used to track intake, discussion, and delivery state, but they are not part of the canonical artifact chain and do not replace any framework artifact. For feature-level work, record optional issue references in `feature.tracking.github` as defined by `specifications/schemas/feature.schema.json`. A feature may reference one primary issue plus related or follow-up issues. For a small task that does not need a Feature Manifest, reference the issue URL/number in task context and delivery metadata instead of creating extra artifacts. Keep approved requirements, design decisions, task scope, and acceptance criteria in their canonical framework artifacts. See [GitHub Issue Integration](github-issue-integration.md) for intake, synchronization, permissions, conflict handling, and closure.
+
 ## Identity and links
 
 Recommended IDs:
