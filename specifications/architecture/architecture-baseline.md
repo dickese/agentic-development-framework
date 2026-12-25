@@ -151,7 +151,7 @@ Engineering capabilities must not be hardwired to OpenCode or another Runtime.
 - `runtime-capability-model.md`: Runtime/executor capabilities, not all engineering capabilities.
 - `verification.md`: risk tiers, evidence expectations and acceptance.
 - `skill-governance.md` and `skill-selection.md`: skill governance and selection.
-- A dedicated Engineering Capability Architecture specification should define taxonomy/contracts/discovery, provider integration, environment lifecycle and composition with skills/workflows/evidence.
+- [engineering-capability-architecture.md](engineering-capability-architecture.md) defines the Hybrid capability contract, taxonomy/discovery, provider integration, environment lifecycle, workflow composition and evidence model.
 
 ## 5. Orchestration principle
 Keep Orchestrator small and deterministic: obtain authorized ready work; select eligible executor and capability/environment providers; create an immutable Attempt; provision/associate environment; dispatch through Adapter; monitor and coordinate verification; collect/bind evidence; request Core acceptance; manage retry, recovery, reconciliation and cleanup.
