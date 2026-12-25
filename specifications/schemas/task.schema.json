@@ -173,8 +173,21 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "role": {
+                  "enum": ["architecture", "implementation", "review", "investigation", "visual", "docs", "coordination"],
+                  "description": "Allocation role hint (Orchestrator-owned dynamic allocation; never a fixed model)."
+                },
+                "complexity": {
+                  "enum": ["low", "medium", "high", "critical"],
+                  "description": "Allocation complexity hint; high/critical escalates to the heavy profile family."
                 }
               }
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Optional attempt deadline; overdue attempts reconcile to unknown, never to success."
             },
             "workspace": {
               "type": "object",
