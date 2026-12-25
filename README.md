@@ -20,9 +20,11 @@ A reusable, human-governed framework for planning and coordinating software deve
 10. **Bounded context:** compile task-specific context packages; pass artifacts and concise handoffs rather than entire conversations.
 11. **Evidence before acceptance:** successful runtime execution is not equivalent to an accepted Task.
 
-## Architecture ownership
+## Architecture baseline
 
-See [Ownership Boundaries and Issue #5 Migration](specifications/architecture/ownership-and-issue-5-migration.md) for the provisional Core/Orchestrator/Runtime responsibility split and migration assessment of the OpenCode runtime branch. This is a working baseline for evaluation, not a final ADR; the Orchestrator engine and implementation technology remain undecided.
+See [Architecture Baseline: Ownership and Engineering Capabilities](specifications/architecture/architecture-baseline.md) for the current working baseline covering Core/Orchestrator/Runtime ownership and the Capability-first direction. It is a specification baseline, not an implementation decision or final ADR; the Orchestrator engine and implementation technology remain undecided.
+
+See [Ownership Boundaries and Issue #5 Migration](specifications/architecture/ownership-and-issue-5-migration.md) for the detailed responsibility mapping and migration assessment of the OpenCode runtime work.
 
 ## Repository map
 
