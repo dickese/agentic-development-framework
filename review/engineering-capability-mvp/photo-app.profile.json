@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "task_id": "TASK-009",
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "worktree": "<attempt-worktree>",
+  "checks": {
+    "typecheck": {
+      "command": "node",
+      "args": ["node_modules/typescript/bin/tsc", "--noEmit"],
+      "timeout_ms": 180000
+    },
+    "test": {
+      "command": "node",
+      "args": ["node_modules/vitest/vitest.mjs", "run"],
+      "timeout_ms": 180000
+    },
+    "lint": {
+      "command": "node",
+      "args": ["node_modules/eslint/bin/eslint.js", "."],
+      "timeout_ms": 180000
+    },
+    "build": {
+      "command": "node",
+      "args": ["node_modules/next/dist/bin/next", "build"],
+      "timeout_ms": 300000
+    }
+  },
+  "app": {
+    "command": "node",
+    "args": ["node_modules/next/dist/bin/next", "dev", "-p", "3100"],
+    "readiness_url": "http://localhost:3100/",
+    "readiness_text": "Photo Timestamp Overlay",
+    "timeout_ms": 90000,
+    "port": 3100
+  },
+  "capture": {
+    "script": "<attempt-worktree>\\scripts\\capture-ui.mjs",
+    "base_url": "http://localhost:3100/",
+    "viewport": { "width": 1280, "height": 800 }
+  },
+  "providers": [
+    { "provider_id": "git-cli", "capability_id": "repository.workspace", "invocation_kind": "cli", "status": "verified" },
+    { "provider_id": "framework-engineering-runner", "capability_id": "shell.process.execute", "invocation_kind": "library-sdk", "status": "verified" },
+    { "provider_id": "project-node-tools", "capability_id": "build.test.run", "invocation_kind": "project-script", "status": "verified" },
+    { "provider_id": "next-dev-server", "capability_id": "application.lifecycle", "invocation_kind": "project-script", "status": "verified" },
+    { "provider_id": "photo-app-capture-ui", "capability_id": "browser.ui.verify", "invocation_kind": "project-script", "status": "verified" },
+    { "provider_id": "framework-evidence-files", "capability_id": "evidence.collect", "invocation_kind": "library-sdk", "status": "verified" }
+  ]
+}

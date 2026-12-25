@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "kind": "engineering-capability-mvp-evidence-bundle",
+  "status": "submitted-for-review",
+  "task_id": "TASK-009",
+  "task_revision": "cbd50434c500251b4d1d2e2353523b15796c3e1bfde1750b188e3620ce2780e8",
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "tested_source_commit": "1c0663df551c892d5ee136bce973aaa5000d4b5a",
+  "app_base_commit": "fbe392c696e8acfb89c0b8cecef94c2908b7e263",
+  "app_branch": "feature/mvp-footer-slice",
+  "app_worktree": "<attempt-worktree>",
+  "framework_commit": "321da108afb87cc1183b9df8da96116db262708f",
+  "framework_branch": "feature/engineering-capability-mvp",
+  "framework_spec_source": "origin/docs/architecture-ownership-alignment @ f5187aa (3 spec files imported byte-identical)",
+  "operations": [
+    { "check": "typecheck", "correlation_id": "c2cbcdb9-eaa8-4482-8870-066fba66823c", "status": "succeeded", "exit_code": 0, "domain_ok": true },
+    { "check": "test", "correlation_id": "4e51e429-18f2-4e11-abb7-3f7c7b74a5a2", "status": "succeeded", "exit_code": 0, "domain_ok": true, "detail": "vitest: 5 test files, 69 tests passed (see stdout log)" },
+    { "check": "lint", "correlation_id": "fa198837-45a4-48c0-81aa-e0022f5a39f9", "status": "succeeded", "exit_code": 0, "domain_ok": true },
+    { "check": "build", "correlation_id": "bc912d78-5de3-4872-bf55-bbff8804f791", "status": "succeeded", "exit_code": 0, "domain_ok": true },
+    { "operation": "application.lifecycle.start", "correlation_id": "f1154224-64bc-41e3-b14c-d1305891d792", "pid": 2860 },
+    { "operation": "application.lifecycle.readiness", "correlation_id": "31146a62-5883-43c1-9af6-e1aaf6098bab", "http_status": 200, "readiness_text_present": true },
+    { "operation": "browser.ui.verify (1280x800)", "correlation_id": "ddcab376-832b-468f-9a8f-b778edf91b92", "http_status": 200, "console_errors": [], "page_errors": [], "failed_requests": [], "browser_version": "125.0.6422.26" },
+    { "operation": "browser.ui.verify (1280x2600, footer visibility)", "correlation_id": "825eff23-24aa-47ba-a5fc-1a7024484990", "http_status": 200, "console_errors": [], "page_errors": [], "failed_requests": [], "browser_version": "125.0.6422.26" },
+    { "operation": "application.lifecycle.stop", "correlation_ids": ["c30508c8-14dd-44ff-831d-ea1a916e1362", "f5f27edf-4ed2-4fef-a168-8fcf554db1c2"] }
+  ],
+  "operation_result_files": "execution-history/opencode/TASK-009/operations/*.json plus .stdout.log/.stderr.log artifacts with SHA-256 hashes recorded in each operation result",
+  "browser_evidence": {
+    "primary_capture": "execution-history/opencode/TASK-009/ui/ddcab376-832b-468f-9a8f-b778edf91b92/screenshot.png",
+    "primary_report": "execution-history/opencode/TASK-009/ui/ddcab376-832b-468f-9a8f-b778edf91b92/report.json",
+    "footer_capture": "execution-history/opencode/TASK-009/ui/825eff23-24aa-47ba-a5fc-1a7024484990/screenshot.png",
+    "footer_report": "execution-history/opencode/TASK-009/ui/825eff23-24aa-47ba-a5fc-1a7024484990/report.json",
+    "footer_text_observed": "Hàng đợi nhiều ảnh · 4 dòng overlay · xuất ZIP · không backend, ảnh không rời khỏi trình duyệt.",
+    "notes": "At 1280x800 the footer is below the fold; the DOM footerText assertion is the functional proof there. The 1280x2600 capture shows the footer visually. Screenshot alone was not treated as proof."
+  },
+  "acceptance_mapping": {
+    "AC-001": "proven: DOM footerText equals the new copy in both captures; footer visible in 1280x2600 screenshot; no '1 ảnh mỗi lần' text",
+    "AC-002": "proven: typecheck/test/lint/build operation results above, all exit_code 0 / domain_ok true on tested commit",
+    "AC-003": "proven: two browser captures with screenshot + report.json (console/page errors and failed requests all empty as observed)",
+    "AC-004": "this bundle: binds task id/revision, attempt, environment, tested SHA, framework commit"
+  },
+  "defects_and_repairs": {
+    "natural_defect_observed": false,
+    "repair_cycles": 0,
+    "detail": "No application defect occurred during the slice; no failure was manufactured. Provider failure semantics (domain-fail vs operation status, timeout, unavailable) are covered by controlled tests in the Framework commit: adapters/opencode/engineering.test.mjs, 12 new tests, full suite 17 pass / 0 fail."
+  },
+  "limitations": [
+    "Operator CLI path exercised (approve/check/start/wait-ready/capture-ui/stop). Managed-session dispatch (framework_dispatch via OpenCode plugin child sessions) and governance accept() were NOT exercised in this slice; status is submitted-for-review, not done. Core retains acceptance authority.",
+    "operation results carry task_revision=null (runner does not read the ledger revision); the approved revision is bound by this bundle from the approve record.",
+    "Checks invoke the same tools as the npm scripts via node argv directly (tsc/vitest/eslint/next binaries) instead of npm.cmd, because win32 .cmd spawning needs a ComSpec shim; the shim is implemented in engineering.mjs but was not exercised with real npm in this slice.",
+    "capture-ui resolves a Chromium binary from the local Playwright cache or system Chrome/Edge via playwright-core executablePath; it does not download browsers.",
+    "stopApp on win32 uses taskkill /PID /T /F (pid-reuse risk noted in framework README).",
+    "Framework index.mjs managed engineering tools (framework_run_check etc.) deferred; operator path is the MVP surface."
+  ],
+  "untouched": [
+    "photo-timestamp-overlay main working tree (dirty FEAT-003 WIP preserved)",
+    "<photo-app-workspace>\\.opencode\\worktrees\\feat-004 (TASK-008 WIP preserved)",
+    "Issue #5 (still open, not closed), no branches merged or deleted, nothing pushed"
+  ]
+}

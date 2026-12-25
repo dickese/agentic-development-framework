@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "capability_id": "build.test.run",
+  "provider_id": "build.test.run",
+  "provider_version": "1.0.0",
+  "operation": "run_check",
+  "correlation_id": "4e51e429-18f2-4e11-abb7-3f7c7b74a5a2",
+  "status": "succeeded",
+  "exit_code": 0,
+  "domain_ok": true,
+  "started_at": "2026-12-25T03:14:53.728Z",
+  "finished_at": "2026-12-25T03:14:54.440Z",
+  "duration_ms": 712,
+  "command_ref": "test",
+  "cwd": "<attempt-worktree>",
+  "source_commit": "1c0663df551c892d5ee136bce973aaa5000d4b5a",
+  "task_id": "TASK-009",
+  "task_revision": null,
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "artifacts": [
+    {
+      "path": "execution-history/opencode/TASK-009/operations/4e51e429-18f2-4e11-abb7-3f7c7b74a5a2.stdout.log",
+      "hash": "cf51e54fb2bcec791fa1d096c333c579d0028e90fb98fb226a76a991ef3511f8",
+      "kind": "stdout-log"
+    },
+    {
+      "path": "execution-history/opencode/TASK-009/operations/4e51e429-18f2-4e11-abb7-3f7c7b74a5a2.stderr.log",
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "stderr-log"
+    }
+  ],
+  "diagnostics": {
+    "stdout_path": "execution-history/opencode/TASK-009/operations/4e51e429-18f2-4e11-abb7-3f7c7b74a5a2.stdout.log",
+    "stderr_path": "execution-history/opencode/TASK-009/operations/4e51e429-18f2-4e11-abb7-3f7c7b74a5a2.stderr.log",
+    "stdout_truncated": false,
+    "stderr_truncated": false
+  },
+  "parameters": {
+    "check_id": "test",
+    "timeout_ms": 180000,
+    "env_keys": [],
+    "args_count": 2
+  }
+}

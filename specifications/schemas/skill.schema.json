@@ -5,6 +5,7 @@
   "type": "object",
   "required": ["id", "version", "category", "purpose", "triggers", "exclusions", "prerequisites", "outputs", "conflicts", "context", "sources"],
   "properties": {
+    "capabilities": {"type": "array", "description": "Optional engineering capability requirements (engineering-capability-architecture sections 3.1/8.1); additive, existing skills without it remain valid.", "items": {"type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1}, "kind": {"enum": ["Required", "Conditional", "Optional", "Alternative"]}, "operations": {"type": "array", "items": {"type": "string"}}, "alternatives": {"type": "array", "items": {"type": "string"}}, "condition": {"type": "string"}}}},
     "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
     "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "category": {"type": "string", "enum": ["core", "discovery", "planning", "implementation", "frontend", "quality", "collaboration", "adapter"]},

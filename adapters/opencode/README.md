@@ -10,6 +10,42 @@ Targets **OpenCode 2.6.7**. The runtime contract, capability model, and executio
 4. After human approval, the operator runs `node .opencode/plugins/framework/operator.mjs approve TASK-001 <worktree> <approval-reference>`. Ask the coordinator to dispatch with a stable request key, reconcile with `framework_status`, and start `framework_review`. Both child sessions are OpenCode-native. Read the review in OpenCode and record actual check results and criterion evidence with their artifact paths. The executor and coordinator cannot use shell or modify ledger files through their managed tooling; the operator runs deterministic tests/build and visual checks. Reviewer permissions allow only native read, glob, and grep.
 5. Run `node .opencode/plugins/framework/operator.mjs output TASK-001` for the output revision. From a trusted terminal, prepare a JSON evidence packet and use `node .opencode/plugins/framework/operator.mjs accept TASK-001 <packet-path>` after the human accepts the output. A packet contains `attemptId`, `outputRevision`, `approval` (explicit human decision reference), `criteria` (keyed by criterion ID), `checks` (keyed by required or conditional check name), and `review` (with `sessionID`). Every evidence entry contains `passed: true`, a workspace-relative `execution-history/` file path, and `hash` (obtained with `operator.mjs hash TASK-001 <path>`). The operator attests the meaning and provenance of these files; the adapter checks their content hashes and attempt/output binding. Conditional checks are treated as required in this milestone.
 
+## Engineering capability operations (operator-only)
+
+`engineering.mjs` implements the MVP engineering-capability providers (`specifications/architecture/engineering-capability-architecture.md`): `repository.workspace` (git CLI), `shell.process.execute` (this runner — operator-only; managed agents remain denied shell/execute), `build.test.run` and `browser.ui.verify` (project scripts named in an operator profile), `application.lifecycle` (profile start/readiness/stop) and `evidence.collect` (filesystem under `execution-history/`, never the project worktree). All descriptors are exported as `PROVIDERS` with status `declared`.
+
+Operator commands (JSON on stdout; errors on stderr with exit 1; `profileRef` defaults to `capabilities/photo-app.profile.json`):
+
+```text
+node operator.mjs check       TASK-001 <checkId> [profileRef]
+node operator.mjs start       TASK-001 [profileRef]
+node operator.mjs wait-ready  TASK-001 [profileRef]
+node operator.mjs capture-ui  TASK-001 [profileRef]
+node operator.mjs stop        TASK-001 [profileRef]
+```
+
+Each operation returns/writes an operation result (`succeeded|failed|partial|unavailable|cancelled|timed_out`) with provenance (task/attempt/environment, tested source commit, correlation ID, timestamps) and keeps operation status separate from the domain outcome (`exit_code`/`domain_ok`: a check that ran and exited 3 is `succeeded` with `domain_ok: false`). Logs/results land in `execution-history/opencode/<task_id>/operations/<correlation_id>.*`, app output in `.../app.log`/`app-runtime.json`, UI captures in `.../ui/<correlation_id>/`. `start` only means the process spawned — readiness requires `wait-ready`. Commands run as argv arrays with explicit cwd, an env allowlist (`PATH`, `SystemRoot`, `TEMP`, `TMP`, `LOCALAPPDATA` plus profile env keys), a timeout and ~1MB/stream caps; secrets are never logged. On Windows `.cmd` commands (e.g. `npm.cmd`) run via ComSpec with quoted argv, so profile args must avoid cmd metacharacters.
+
+Minimal profile (JSON; `worktree` is an absolute path, everything else is operator-configured per project):
+
+```json
+{
+  "schema_version": "1.0",
+  "task_id": "TASK-001",
+  "attempt_id": "attempt-1",
+  "environment_id": "worktree-1",
+  "worktree": "/absolute/path/to/worktree",
+  "checks": {
+    "build":  { "command": "npm.cmd", "args": ["run", "build"], "timeout_ms": 180000 },
+    "test":   { "command": "npm.cmd", "args": ["test"], "timeout_ms": 180000, "env": { "CI": "true" } }
+  },
+  "app": { "command": "npm.cmd", "args": ["run", "dev"], "readiness_url": "http://127.0.0.1:5173/", "readiness_text": "optional marker", "timeout_ms": 30000, "port": 5173 },
+  "capture": { "script": "tools/capture-ui.mjs", "viewport": { "width": 1280, "height": 800 }, "timeout_ms": 60000 }
+}
+```
+
+A check entry may optionally set `capability_id`/`provider_id`; `capture.script` may be absolute or relative to `worktree` and is invoked as `[node, script, baseUrl, outDir, width, height]` with `baseUrl` from `capture.base_url` or the origin of `app.readiness_url`; its `report.json` fields (title, console-error/failed-request counts, …) are copied into the result `domain` object. Optional top-level `env` and per-section `env`/`cwd` are also honored. An unknown `checkId` or a missing capture script yields status `unavailable` (never a throw/silent skip).
+
 ## Contract mapping and limits
 
 | Operation | Mapping and limits |

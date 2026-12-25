@@ -1,0 +1,18 @@
+{
+  "url": "http://localhost:3100/",
+  "httpStatus": 200,
+  "title": "Photo Timestamp Overlay",
+  "footerText": "Hàng đợi nhiều ảnh · 4 dòng overlay · xuất ZIP · không backend, ảnh không rời khỏi trình duyệt.\n\nNext.js · Canvas 2D · Tailwind CSS",
+  "textExcerpt": "100% CLIENT-SIDE\n\nPhoto Timestamp Overlay\n\nChèn thời gian và địa chỉ vào ảnh theo khung chuẩn 960 × 1280, xem trước tức thì và tải về JPG chất lượng cao. Ảnh không rời khỏi trình duyệt của bạn.\n\nKHUNG CHUẨN\n960 × 1280\nĐỊNH DẠNG XUẤT\nJPEG · chất lượng cao\n1\nXem trước\nChưa có ảnh\n\nẢnh của bạn sẽ xuất hiện ở đây\n\nKéo-thả ảnh vào đây, dán ảnh bằng Ctrl+V hoặc chọn ảnh ở khung bên cạnh để xem thời gian và địa chỉ hiển thị ở góc dưới bên phải.\n\nMọi xử lý diễn ra trong trình duyệt — ảnh không được tải lên máy chủ.\n\nHÀNG ĐỢI (0/20)\nTải tất cả (0)\nSao chép tất cả (0)\n2\nNội dung overlay\nẢnh gốc\n\nChọn một hoặc nhiều ảnh JPG, PNG hoặc WebP (tối đa 20 ảnh). Cũng có thể kéo-thả hoặc dán ảnh bằng Ctrl+V. Thời gian mặc định lấy theo ngày sửa đổi của tệp.\n\nThời gian\n\nĐể trống nếu không muốn vẽ dòng thời gian.\n\nĐịa chỉ (dòng 2–4)\n\nDòng 2\nDòng 3\nDòng 4\nTải ảnh JPG\nSao chép ảnh PNG\n\nJPEG · chất lượng 95% · kích thước gốc · Copy dạng PNG\n\n3\nBatch theo folder đánh số\nXuất ZIP · xử lý tuần tự trong trình duyệt\n\nChọn cây folder ảnh có tên folder bắt đầu bằng số thứ tự và file Excel địa chỉ. Ứng dụng ghép địa chỉ theo STT, sinh thời gian theo khung giờ Việt Nam (bỏ Chủ nhật) với khoảng cách ngẫu nhiên có hạt giống cố định để bạn đối chiếu, sửa trực tiếp rồi mới xuất ZIP.\n\nCây folder ảnh (đánh số 1, 2, 3…)\n\nChọn thư mục gốc chứa các folder con như “1 - …”, “2 - …”. Ảnh trong mỗi folder xếp theo tên tự nhiên. Tối đa 500 ảnh mỗi batch.\n\nFile địa chỉ Excel (.xlsx)\n\nĐọc trực tiếp trong trình duyệt. Tự tìm dòng tiêu đề có cột STT và cột Địa chỉ (không cần ở dòng 1); mỗi STT là số folder.\n\nTHIẾT LẬP THỜI GIAN (GIỜ VIỆT NAM)\nBắt đầu folder đầu tiên\nTrong cùng folder — khoảng cách ngẫu nhiên (giây)\nTrong folder tối thiểu (giây)\n–\nTrong folder tối đa (giây)\n\nMặc định 60–120 giây (1–2 phút)\n\nGiữa các folder — khoảng cách ngẫu nhiên (giây)\nGiữa folder tối thiểu (giây)\n–\nGiữa folder tối đa (giây)\n\nMặc định 1200–1800 giây (20–30 phút)\n\nSáng bắt đầu\nSáng kết thúc\nChiều bắt đầu\nChiều kết thúc\n\nKhung giờ mặc định 08:45–11:30 và 14:00–16:30; Chủ nhật được bỏ qua, thứ Bảy vẫn làm việc. Khoảng cách giữa các ảnh được rút ngẫu nhiên theo hạt giống cố định (cùng dữ liệu luôn ra cùng kết quả); phút/giây của mốc không bị cấm giá trị nào. Mốc rơi ngoài khung giờ được dời tới đầu khung hợp lệ kế tiếp (khoảng cách qua biên có thể vượt dải). Đổi thiết lập sẽ sinh lại toàn bộ thời gian (mất chỉnh sửa thời gian thủ công).\n\nXuất ZIP (0 ảnh)\nXóa batch\nZIP: folder số / tên ảnh gốc · JPEG chất lượng 95%\n\nHàng đợi nhiều ảnh · 4 dòng overlay · xuất ZIP · không backend, ảnh không rời khỏi trình duyệt.\n\nNext.js · Canvas 2D · Tailwind CSS",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "browserVersion": "125.0.6422.26",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "executablePath": "%LOCALAPPDATA%\\ms-playwright\\chromium-1117\\chrome-win\\chrome.exe",
+  "capturedAt": "2026-12-25T03:15:26.385Z",
+  "screenshot": "screenshot.png"
+}

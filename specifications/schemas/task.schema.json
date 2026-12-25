@@ -303,6 +303,46 @@
             "type": "string"
           },
           "description": "Relevant ADR IDs or paths."
+        },
+        "capability_requirements": {
+          "type": "array",
+          "description": "Engineering capability requirements (spec engineering-capability-architecture sections 3.1/8.2). kind uses the capitalized spec values Required/Conditional/Optional/Alternative. Additive and optional.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "Required",
+                  "Conditional",
+                  "Optional",
+                  "Alternative"
+                ]
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "condition": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }
