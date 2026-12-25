@@ -26,6 +26,8 @@ See [Architecture Baseline: Ownership and Engineering Capabilities](specificatio
 
 See [Ownership Boundaries and Issue #5 Migration](specifications/architecture/ownership-and-issue-5-migration.md) for the detailed responsibility mapping and migration assessment of the OpenCode runtime work.
 
+See [Engineering Capability Architecture](specifications/architecture/engineering-capability-architecture.md) for the Hybrid capability contract, provider discovery/integration, environment lifecycle, workflow composition, and evidence model for the MVP vertical slice.
+
 ## Repository map
 
 - specifications/architecture: framework architecture, ownership, skill governance, selection, and policy.
