@@ -124,6 +124,160 @@
     "finished_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "capability_results": {
+      "type": "array",
+      "description": "Engineering capability operation results (spec sections 4.2/9.2; see engineering-capability.schema.json $defs/operationResult for the full definition). Additive and optional; operation status is kept separate from domain outcome (exit_code/domain_ok).",
+      "items": {
+        "type": "object",
+        "required": [
+          "capability_id",
+          "provider_id",
+          "operation",
+          "correlation_id",
+          "status"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0"
+          },
+          "capability_id": {
+            "type": "string"
+          },
+          "provider_id": {
+            "type": "string"
+          },
+          "provider_version": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "correlation_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "failed",
+              "partial",
+              "unavailable",
+              "cancelled",
+              "timed_out"
+            ]
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "domain_ok": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "command_ref": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "source_commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "task_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attempt_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "kind"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "diagnostics": {
+            "type": "object"
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "domain": {
+            "type": "object"
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pid": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
     }
   }
 }

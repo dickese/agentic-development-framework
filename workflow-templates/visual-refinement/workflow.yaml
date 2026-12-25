@@ -1,15 +1,39 @@
 schema_version: "1.0"
 id: visual-refinement
 description: "Iterative UI refinement against an approved design reference."
+# required_capabilities follow engineering-capability-architecture section 8.2
+# (11-step MVP loop mapped onto these existing phases without renaming them).
+# kind uses the capitalized section 3.1 values: Required/Conditional/Optional/Alternative.
 phases:
   - id: baseline
     steps: [load-design-reference, capture-current-ui]
+    required_capabilities:
+      - {id: repository.workspace.inspect, kind: Required, operations: [inspect]}
+      - {id: application.lifecycle.start, kind: Required, operations: [start]}
+      - {id: application.lifecycle.readiness, kind: Required, operations: [wait_ready]}
+      - {id: browser.ui.verify, kind: Required, operations: [capture_screenshot, inspect]}
   - id: compare
     steps: [identify-visual-and-interaction-gaps, prioritize-discrepancies]
+    required_capabilities:
+      - {id: browser.ui.verify, kind: Required, operations: [inspect]}
+      - {id: repository.workspace.inspect, kind: Required, operations: [inspect]}
   - id: refine
     steps: [apply-approved-adjustments]
+    required_capabilities:
+      - {id: repository.workspace.inspect, kind: Required, operations: [inspect]}
+      - {id: shell.process.execute, kind: Conditional, condition: project-checks-needed, operations: [execute]}
   - id: verify
     steps: [recapture-ui, compare-against-acceptance]
+    required_capabilities:
+      - {id: build.test.run, kind: Required, operations: [run_check]}
+      - {id: application.lifecycle.start, kind: Required, operations: [start]}
+      - {id: application.lifecycle.readiness, kind: Required, operations: [wait_ready]}
+      - {id: browser.ui.verify, kind: Required, operations: [capture_screenshot, inspect]}
+      - {id: application.lifecycle.stop, kind: Required, operations: [stop]}
+      - {id: evidence.collect, kind: Required, operations: [collect]}
   - id: review
     steps: [human-or-independent-visual-review-if-required]
+    required_capabilities:
+      - {id: evidence.collect, kind: Required, operations: [collect]}
+      - {id: repository.workspace.revision, kind: Required, operations: [resolve_commit]}
 on_scope_change: pause-and-request-human-approval

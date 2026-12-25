@@ -1,0 +1,371 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Engineering Capability",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/providerDescriptor"
+      }
+    },
+    "capability_requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/capabilityRequirement"
+      }
+    },
+    "capability_results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operationResult"
+      }
+    }
+  },
+  "$defs": {
+    "providerDescriptor": {
+      "title": "Provider Descriptor (spec section 4.1)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_id",
+        "provider_version",
+        "capabilities",
+        "invocation_kind",
+        "implementation_ref",
+        "environment_constraints",
+        "permissions",
+        "operational_limits",
+        "evidence_support",
+        "status",
+        "limitations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "provider_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Stable semantic capability ID, e.g. application.lifecycle.start or browser.session.capture_screenshot (spec section 3)."
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "contract_version": {
+                "type": "string"
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "invocation_kind": {
+          "enum": [
+            "runtime-native",
+            "project-script",
+            "cli",
+            "library-sdk",
+            "mcp",
+            "service-api",
+            "filesystem",
+            "operator-process"
+          ]
+        },
+        "implementation_ref": {
+          "type": "string",
+          "description": "How the integration is located/configured. Must not contain secrets (spec section 4.1)."
+        },
+        "environment_constraints": {
+          "type": "object",
+          "description": "Required OS, workspace type, network, services, browser, ports or resource constraints."
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Read/write scope, network access, secrets access and other relevant permissions. A descriptor is metadata, not an authorization grant."
+        },
+        "operational_limits": {
+          "type": "object",
+          "description": "Timeout, concurrency, rate/cost limits, cancellation and reliability constraints."
+        },
+        "evidence_support": {
+          "type": "object",
+          "description": "Output/artifact types and retrieval mechanism, e.g. {artifacts: [...], retrieval: 'execution-history/...'}."
+        },
+        "status": {
+          "enum": [
+            "declared",
+            "verified",
+            "degraded",
+            "unavailable",
+            "unknown"
+          ],
+          "description": "Support state (spec section 5.2), lowercase in JSON: declared/verified/degraded/unavailable/unknown."
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "capabilityRequirement": {
+      "title": "Capability Requirement (spec sections 3.1 and 8.2)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable semantic capability ID, e.g. browser.ui.verify."
+        },
+        "kind": {
+          "enum": [
+            "Required",
+            "Conditional",
+            "Optional",
+            "Alternative"
+          ],
+          "description": "Requirement kind exactly as named in spec section 3.1: Required/Conditional/Optional/Alternative (capitalized, unlike the lowercase JSON support states in section 5.2)."
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Minimum operations required, e.g. [capture_screenshot, inspect]."
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "For kind Alternative: capability/provider IDs one of which may satisfy the requirement."
+        },
+        "condition": {
+          "type": "string",
+          "description": "For kind Conditional: when the requirement applies, e.g. 'ui-changed'."
+        }
+      }
+    },
+    "artifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "kind"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path relative to the framework root (evidence lives under execution-history/, never in the project worktree)."
+        },
+        "hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "sha256 hex digest of file contents, or null when not computed."
+        },
+        "kind": {
+          "type": "string",
+          "description": "e.g. stdout-log, stderr-log, screenshot, report, operation-result, app-log."
+        }
+      }
+    },
+    "operationResult": {
+      "title": "Capability Operation Result (spec sections 4.2 and 9.2)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "capability_id",
+        "provider_id",
+        "provider_version",
+        "operation",
+        "correlation_id",
+        "status",
+        "started_at",
+        "finished_at",
+        "artifacts"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "provider_version": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "description": "Invocation/correlation ID (spec section 9.2)."
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "partial",
+            "unavailable",
+            "cancelled",
+            "timed_out"
+          ],
+          "description": "Operation status (spec section 4.2). This is distinct from the domain outcome: a command may execute successfully (succeeded) while reporting domain failure via exit_code/domain_ok."
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Process exit code, kept separate from operation status. Null when no process exited (unavailable/timeout/cancelled)."
+        },
+        "domain_ok": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Domain success derived from exit_code or a structured report; null when not applicable/unknown."
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "command_ref": {
+          "type": "string",
+          "description": "Check/operation name identifying the command (never secret values; spec section 6.1)."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Explicit working directory the operation ran in."
+        },
+        "source_commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Tested source revision/commit SHA, or null when the workspace is not a git repository (spec section 9.2)."
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "task_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "environment_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Environment/workspace identity (spec section 9.2)."
+        },
+        "capability_version": {
+          "type": "string"
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifactRef"
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "description": "Short structured diagnostics: stdout/stderr refs, truncation flags, error message. Must not contain secrets."
+        },
+        "parameters": {
+          "type": "object",
+          "description": "Relevant invocation parameters with secrets redacted (viewport, readiness URL, timeout), spec sections 6.1 and 9.2."
+        },
+        "domain": {
+          "type": "object",
+          "description": "Provider-reported domain findings (e.g. UI report title, console-error count, failed-request count). Keys are provider-defined."
+        },
+        "http_status": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
