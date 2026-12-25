@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "capability_id": "application.lifecycle.start",
+  "provider_id": "application.lifecycle",
+  "provider_version": "1.0.0",
+  "operation": "start",
+  "correlation_id": "f1154224-64bc-41e3-b14c-d1305891d792",
+  "status": "succeeded",
+  "exit_code": null,
+  "domain_ok": null,
+  "started_at": "2026-12-25T03:15:14.830Z",
+  "finished_at": "2026-12-25T03:15:14.881Z",
+  "duration_ms": 51,
+  "command_ref": "app",
+  "cwd": "<attempt-worktree>",
+  "source_commit": "1c0663df551c892d5ee136bce973aaa5000d4b5a",
+  "task_id": "TASK-009",
+  "task_revision": null,
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "artifacts": [
+    {
+      "path": "execution-history/opencode/TASK-009/app.log",
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "app-log"
+    }
+  ],
+  "diagnostics": {
+    "log_path": "execution-history/opencode/TASK-009/app.log",
+    "note": "Process spawned; readiness is not claimed. Use wait-ready."
+  },
+  "parameters": {
+    "readiness_url": "http://localhost:3100/",
+    "timeout_ms": 90000,
+    "env_keys": []
+  },
+  "pid": 2860
+}

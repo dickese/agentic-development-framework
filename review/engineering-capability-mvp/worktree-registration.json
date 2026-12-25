@@ -1,0 +1,13 @@
+{
+  "task_id": "TASK-009",
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "repository": "photo-timestamp-overlay",
+  "worktree_path": "<attempt-worktree>",
+  "branch": "feature/mvp-footer-slice",
+  "base_commit": "fbe392c696e8acfb89c0b8cecef94c2908b7e263",
+  "tested_commit": "1c0663df551c892d5ee136bce973aaa5000d4b5a",
+  "created_by": "git worktree add (operator, main agent)",
+  "cleanup_policy": "retained until Core review; non-force removal only after acceptance/integration eligibility checks; never remove primary tree or feat-004 worktree",
+  "notes": "Main working tree dirty FEAT-003 WIP and feat-004 worktree were not touched. Attempt commit 1c0663d adds footer fix, capture-ui.mjs, playwright-core devDependency."
+}

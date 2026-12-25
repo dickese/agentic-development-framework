@@ -1,0 +1,59 @@
+schema_version: "1.0"
+task:
+  id: TASK-009
+  title: Fix stale footer copy and verify via Engineering Capability providers (MVP vertical slice)
+  type: implementation
+  status: draft
+  repository: photo-timestamp-overlay
+  feature_id: null
+  requirements: []
+  design_refs: []
+  implementation_refs: []
+  scope:
+    in:
+      - Correct the single footer paragraph in src/app/page.tsx so it reflects the multi-image queue, ZIP export, four overlay lines, and browser-local processing
+      - Add scripts/capture-ui.mjs (playwright-core) plus the playwright-core devDependency as the project browser capture provider
+      - Verify the change through Engineering Capability providers (build/test checks, application start + readiness, browser capture) in an isolated worktree and collect traceable evidence
+    out:
+      - OverlayEditor behavior, editor logic, and project routes
+      - TASK-008/FEAT-004 capability-summary work (separate worktree, separate Attempt)
+      - Uncommitted FEAT-003 session WIP in the main working tree
+      - Backend, API routes, and persistence changes
+  acceptance_criteria:
+    - id: AC-001
+      description: "The landing page footer no longer claims one image at a time and states the multi-image queue, ZIP export, four overlay lines, no backend, and browser-local processing; verified by browser DOM text and screenshot."
+      verification: browser
+    - id: AC-002
+      description: "typecheck, test, lint, and build checks pass against the tested source commit in the isolated Attempt worktree."
+      verification: functional
+    - id: AC-003
+      description: "Browser verification at 1280x800 observes the rendered UI state and reports screenshot, console errors, and failed network requests (whatever is actually observed). A screenshot alone is not treated as proof."
+      verification: browser
+    - id: AC-004
+      description: "Evidence identifies TASK-009, the Attempt id, the environment/workspace id, and the tested commit SHA, and is stored under execution-history/ for Core review. Runtime/provider success is not self-accepted as Task done."
+      verification: evidence
+  dependencies: []
+  execution:
+    strategy: dynamic
+    workflow_template: visual-refinement
+    allocation:
+      mode: capability-based
+      max_parallel: 1
+      required_capabilities: [repository.workspace, shell.process.execute, build.test.run, application.lifecycle, browser.ui.verify, evidence.collect]
+    workspace:
+      isolation: git-worktree
+      write_scope:
+        - photo-timestamp-overlay/src/app/page.tsx
+        - photo-timestamp-overlay/scripts/capture-ui.mjs
+        - photo-timestamp-overlay/package.json
+        - photo-timestamp-overlay/package-lock.json
+  verification:
+    risk_level: low
+    profile: low
+    required: [typecheck, test, lint, build, browser-ui-verification]
+    conditional: []
+  context:
+    references: [photo-timestamp-overlay/AGENTS.md]
+    skills: [visual-verification]
+    budget_profile: standard
+  human_approval: {required_before_execution: true, required_before_acceptance: true}

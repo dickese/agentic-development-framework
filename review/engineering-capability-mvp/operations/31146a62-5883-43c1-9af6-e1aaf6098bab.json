@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "capability_id": "application.lifecycle.readiness",
+  "provider_id": "application.lifecycle",
+  "provider_version": "1.0.0",
+  "operation": "wait_ready",
+  "correlation_id": "31146a62-5883-43c1-9af6-e1aaf6098bab",
+  "status": "succeeded",
+  "exit_code": null,
+  "domain_ok": true,
+  "started_at": "2026-12-25T03:15:18.817Z",
+  "finished_at": "2026-12-25T03:15:20.419Z",
+  "duration_ms": 1602,
+  "command_ref": "app.readiness",
+  "cwd": "<attempt-worktree>",
+  "source_commit": "1c0663df551c892d5ee136bce973aaa5000d4b5a",
+  "task_id": "TASK-009",
+  "task_revision": null,
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "artifacts": [],
+  "diagnostics": {},
+  "parameters": {
+    "readiness_url": "http://localhost:3100/",
+    "readiness_text_present": true,
+    "timeout_ms": 90000,
+    "port": 3100
+  },
+  "http_status": 200,
+  "attempts": 1,
+  "elapsed_ms": 1602
+}

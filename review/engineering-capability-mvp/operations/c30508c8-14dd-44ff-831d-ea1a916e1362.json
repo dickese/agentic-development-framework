@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "capability_id": "application.lifecycle.stop",
+  "provider_id": "application.lifecycle",
+  "provider_version": "1.0.0",
+  "operation": "stop",
+  "correlation_id": "c30508c8-14dd-44ff-831d-ea1a916e1362",
+  "status": "succeeded",
+  "exit_code": null,
+  "domain_ok": true,
+  "started_at": "2026-12-25T03:15:30.757Z",
+  "finished_at": "2026-12-25T03:15:31.487Z",
+  "duration_ms": 730,
+  "command_ref": "app",
+  "cwd": "<attempt-worktree>",
+  "source_commit": "1c0663df551c892d5ee136bce973aaa5000d4b5a",
+  "task_id": "TASK-009",
+  "task_revision": null,
+  "attempt_id": "mvp-attempt-01",
+  "environment_id": "photo-app-worktree-mvp-attempt-01",
+  "artifacts": [
+    {
+      "path": "execution-history/opencode/TASK-009/app.log",
+      "hash": "cb7fd2454f1e475d15d77118f60b2ec09dcf5bd20b8a27ef13e129b68ae0b077",
+      "kind": "app-log"
+    }
+  ],
+  "diagnostics": {
+    "runtime_path": "execution-history/opencode/TASK-009/app-runtime.json"
+  },
+  "parameters": {},
+  "pid": 2860
+}
