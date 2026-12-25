@@ -1,7 +1,7 @@
 # Architecture Baseline: Ownership and Engineering Capabilities
 
 ## Status
-**Working architecture baseline** for subsequent specification work. This consolidates the ownership direction and establishes Engineering Capability Architecture as a cross-cutting concern. It is not an implementation decision or final ADR.
+**Proposed working architecture baseline for review**. This consolidates the ownership direction and establishes Engineering Capability Architecture as a cross-cutting concern. It is not a final ADR or an implementation decision.
 
 This baseline does not select an Orchestrator engine, runtime API/SDK, process topology, persistence technology, tool protocol, environment provider, or deployment model. It does not authorize code refactoring, branch merging, or deletion.
 
