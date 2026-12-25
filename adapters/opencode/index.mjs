@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
 import { executorPermissions, prepare, readActions, reconcile, reviewPermissions, snapshot } from './governance.mjs';
+import { selectProfile } from './allocation.mjs';
+import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost, markOverdue,
+  orchestrationSnapshot, orchestratorPrompt, orchestratorRegistry, overdueAttempts,
+  registerOrchestratorSession, runAttemptEngineering } from './orchestrator.mjs';
 
 export default {
   id: 'framework.runtime',
@@ -13,11 +17,14 @@ export default {
     if (ctx.app.version !== '2.6.7') return;
     const config = JSON.parse(readLocal(root, '.opencode/framework.json'));
     const coordinator = 'framework-coordinator';
+    const orchestrator = config.orchestrator?.agent ?? 'framework-orchestrator';
     const reviewer = 'framework-reviewer';
-    const managed = (agent) => agent === reviewer || agent === coordinator;
-    const operations = new Set(['framework_dispatch', 'framework_status', 'framework_cancel', 'framework_review', 'framework_capabilities', 'framework_recover']);
+    const managed = (agent) => agent === reviewer || agent === coordinator || agent === orchestrator;
+    const operations = new Set(['framework_dispatch', 'framework_status', 'framework_cancel', 'framework_review', 'framework_capabilities', 'framework_recover', 'framework_engineering']);
+    const canCoordinate = (agent, sessionID) => agent === orchestrator && isRegisteredOrchestrator(root, sessionID) ||
+      !config.orchestrator && agent === coordinator;
     const permitted = (agent, operation) => readActions.includes(operation) ||
-      agent === coordinator && (operations.has(operation) || operation === 'skill');
+      (agent === coordinator || agent === orchestrator) && (operations.has(operation) || operation === 'skill');
     function managedExecutor(sessionID) {
       if (!sessionID) return false;
       const directory = path.join(root, 'execution-history', 'opencode');
@@ -46,20 +53,38 @@ export default {
       if (!policyAllows(event.agent, event.sessionID, event.action)) event.effect = 'deny';
     });
 
-    function register(editor, name, description, properties, execute) {
+    function register(editor, name, description, properties, execute, required = Object.keys(properties)) {
       editor.add({
         name: `framework_${name}`, description,
-        input: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
+        input: { type: 'object', properties, required, additionalProperties: false },
         async execute(input, context) {
-          requireGate(context.agent === coordinator, 'POLICY_DENIED', 'Use the framework coordinator');
+          requireGate(canCoordinate(context.agent, context.sessionID),
+            'POLICY_DENIED', 'Use the dedicated framework orchestrator session');
           return { content: JSON.stringify(await execute(input, context)) };
         },
       });
     }
 
-    async function child({ sessionID, parentID, directory, agent, permissions, model, prompt }) {
-      await ctx.session.create({ id: sessionID, parentID, title: `Framework: ${agent}`, agent, permissions, ...(model ? { model } : {}) });
-      await ctx.session.move({ sessionID, directory, delivery: 'steer' });
+    // Control surface for the ordinary user session: start/inspect/recover the
+    // dedicated Orchestrator session. Managed executors/reviewers can never call these.
+    function registerControl(editor, name, description, execute, properties = {}) {
+      editor.add({
+        name: `framework_session_${name}`, description,
+        input: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
+        async execute(input, context) {
+          requireGate(!managed(context.agent) && !managedExecutor(context.sessionID)
+            && !isRegisteredOrchestrator(root, context.sessionID),
+          'POLICY_DENIED', 'Session control belongs to the ordinary user session');
+          return { content: JSON.stringify(await execute(input, context)) };
+        },
+      });
+    }
+
+    async function child({ sessionID, parentID, directory, agent, permissions, model, prompt, existing = false }) {
+      if (!existing) await ctx.session.create({ id: sessionID, parentID, title: `Framework: ${agent}`, agent, permissions, ...(model ? { model } : {}) });
+      const before = await ctx.session.get({ sessionID });
+      const location = (before.data ?? before).location.directory;
+      if (path.relative(location, directory) !== '') await ctx.session.move({ sessionID, directory, delivery: 'steer' });
       const response = await ctx.session.get({ sessionID });
       const session = response.data ?? response;
       requireGate(path.relative(session.location.directory, directory) === '', 'WORKSPACE_CONFLICT', 'Child did not move to the approved worktree');
@@ -81,6 +106,7 @@ export default {
       return record.attempts[key];
     };
     async function status(taskId, key) {
+      markOverdue(root);
       const attempt = recordAttempt(taskId, key);
       if (attempt.review) {
         if (attempt.review.status !== 'pending') return attempt;
@@ -103,11 +129,28 @@ export default {
       return reconcile(root, taskId, key, session);
     }
 
-    async function runAttempt(taskId, key, attempt, profile, prompt) {
+    async function startOrchestratorSession(parentID) {
+      const { context, context_hash } = buildOrchestratorContext(root);
+      const sessionID = `ses_${randomUUID().replaceAll('-', '')}`;
+      const requested = config.orchestrator?.model;
+      const model = requested && { ...requested, ...(config.orchestrator.variant ? { variant: config.orchestrator.variant } : {}) };
+      registerOrchestratorSession(root, { sessionID, parentID,
+        agent: orchestrator, model: model ?? null,
+        variant: config.orchestrator?.variant ?? null, context_hash });
+      await ctx.session.create({ id: sessionID, title: 'Framework Orchestrator', agent: orchestrator,
+        permissions: [...reviewPermissions, ...[...operations, 'skill'].map((action) => ({ action, resource: '*', effect: 'allow' }))],
+        ...(model ? { model } : {}) });
+      await ctx.session.prompt({ sessionID, id: `msg_${sessionID.slice(4)}`,
+        text: orchestratorPrompt({ context, context_hash }) });
+      return { sessionID, context_hash, ready: context.ready ?? orchestrationSnapshot(root).ready };
+    }
+
+    async function runAttempt(taskId, key, attempt, profile, prompt, existing = false) {
       try {
-        await child({ ...attempt, directory: attempt.workspace.directory, agent: profile.agent, model: profile.model,
+        await child({ ...attempt, directory: attempt.workspace.directory, agent: profile.agent, existing,
+          model: profile.model ? { ...profile.model, ...(attempt.model?.variant ? { variant: attempt.model.variant } : {}) } : profile.model,
           permissions: executorPermissions(attempt.workspace.files),
-          prompt: `Execute only the approved task below. Write scope: ${attempt.workspace.files.join(', ')}. Leave Git and verification to the coordinator. Report actual changed files and unresolved checks.\n\n${prompt}` });
+          prompt: `Execute only the approved task below. Write scope: ${attempt.workspace.files.join(', ')}. Allocation: ${attempt.allocation?.reason ?? profile.id}; model=${JSON.stringify(attempt.model?.requested ?? profile.model ?? 'agent-default')}; variant=${attempt.model?.variant ?? 'none-declared'}; deadline=${attempt.deadline_at}. Leave Git and verification to the coordinator. Report actual changed files and unresolved checks.\n\n${prompt}` });
       } catch (error) {
         ledger(root, taskId).update((record) => {
           const current = record.attempts[key];
@@ -124,11 +167,40 @@ export default {
 
     await ctx.tool.transform((editor) => {
       register(editor, 'capabilities', 'Discover configured OpenCode executor profiles', {}, discover);
+      register(editor, 'engineering', 'Run a managed engineering capability bound to the current attempt (check|start|wait-ready|capture-ui|stop); profile argv only, no free-form shell',
+        { taskId: string, key: string, operation: string, checkId: { type: 'string' } },
+        (input) => runAttemptEngineering(root, { ...input, profileRef: config.engineeringProfile,
+          verificationBindings: config.verificationBindings }),
+        ['taskId', 'key', 'operation']);
+      registerControl(editor, 'start', 'Start the dedicated Framework Orchestrator session (separate from this chat), seeded from persisted ledger state',
+        async (input, context) => {
+          const { current } = orchestratorRegistry(root).read();
+          if (current?.status === 'active') return { existing: true, ...current };
+          return startOrchestratorSession(context.sessionID);
+        });
+      registerControl(editor, 'inspect', 'Inspect persisted orchestration state and the dedicated Orchestrator session registry (read-only)',
+        () => ({ snapshot: orchestrationSnapshot(root), overdue: overdueAttempts(root),
+          orchestrator: orchestratorRegistry(root).read().current }));
+      registerControl(editor, 'resume', 'Queue a bounded operator instruction in the dedicated Orchestrator session',
+        async ({ instruction }) => {
+          const { current } = orchestratorRegistry(root).read();
+          requireGate(current, 'INVALID_ATTEMPT', 'Start the dedicated Orchestrator session first');
+          requireGate(instruction.trim(), 'INVALID_ATTEMPT', 'Supply a Task instruction');
+          await ctx.session.prompt({ sessionID: current.sessionID, text: instruction, delivery: 'queue' });
+          return { sessionID: current.sessionID, queued: true };
+        }, { instruction: { ...string, maxLength: 2000 } });
+      registerControl(editor, 'recover', 'Mark the current Orchestrator session lost and recreate it from persisted ledger state (session-loss recovery)',
+        async (input, context) => {
+          const { current } = orchestratorRegistry(root).read();
+          const lost = current ? markOrchestratorLost(root, 'superseded by explicit session recovery', current.sessionID) : null;
+          return { lost, ...(await startOrchestratorSession(context.sessionID)) };
+        });
       register(editor, 'dispatch', 'Dispatch one approved framework task; reuse the same key for duplicate requests', identity,
         async ({ taskId, key }, context) => {
           const directory = ledger(root, taskId).read().approval?.directory;
           const { attempt, profile, prompt, duplicate } = await prepare(root, {
             taskId, key, profiles: await discover(), directory, parentID: context.sessionID,
+            engineeringProfile: config.engineeringProfile,
           });
           if (duplicate) return attempt;
           return runAttempt(taskId, key, attempt, profile, prompt);
@@ -140,6 +212,8 @@ export default {
           const response = await ctx.session.get({ sessionID: previous.sessionID });
           const session = response.data ?? response;
           requireGate(!session.outcome && !session.time?.busy, 'INVALID_ATTEMPT', 'Session has already run; reconcile instead');
+          requireGate(!previous.deadline_at || Date.parse(previous.deadline_at) > Date.now(),
+            'INVALID_ATTEMPT', 'Attempt deadline expired; cancel and reconcile before retrying');
           const profiles = await discover();
           const { task, revision, prompt } = taskPackage(root, taskId);
           const required = task.execution.allocation.required_capabilities ?? [];
@@ -154,7 +228,7 @@ export default {
             current.status = 'reserved';
             return current;
           });
-          return runAttempt(taskId, key, attempt, profile, prompt);
+          return runAttempt(taskId, key, attempt, profile, prompt, true);
         });
       register(editor, 'status', 'Reconcile an OpenCode attempt or review with framework history', identity,
         ({ taskId, key }) => status(taskId, key));
@@ -168,18 +242,26 @@ export default {
       register(editor, 'review', 'Start an independent read-only child review of the current output', identity,
         async ({ taskId, key }, context) => {
           const { task, prompt, revision } = taskPackage(root, taskId);
+          const selection = config.orchestrator ? selectProfile({
+            ...task, execution: { allocation: { role: 'review', required_capabilities: ['review'] } },
+          }, await discover()) : null;
           const { attempt, start } = ledger(root, taskId).update((record) => {
             const current = record.attempts[record.current];
             requireGate(record.status === 'review' && current.key === key && current.taskRevision === revision,
               'POLICY_DENIED', 'Review requires a successful current attempt');
+            requireGate(!existsSync(path.join(root, 'execution-history', 'opencode', `${taskId}.engineering.lock`)),
+              'DISPATCH_CONFLICT', 'Wait for the engineering operation to finish');
             if (current.review) return { attempt: current, start: false };
             const output = snapshot(root, task, current);
-            current.review = { sessionID: `ses_${randomUUID().replaceAll('-', '')}`, status: 'pending', outputRevision: output.revision, files: output.files };
+            current.review = { sessionID: `ses_${randomUUID().replaceAll('-', '')}`, status: 'pending',
+              outputRevision: output.revision, files: output.files, allocation: selection?.allocation ?? null };
             return { attempt: current, start: true };
           });
           if (start) {
             await child({ sessionID: attempt.review.sessionID, parentID: context.sessionID,
               directory: attempt.workspace.directory, agent: reviewer, permissions: reviewPermissions,
+              model: selection?.profile.model && { ...selection.profile.model,
+                ...(selection.allocation.resolved_variant ? { variant: selection.allocation.resolved_variant } : {}) },
               prompt: `Review revision ${attempt.review.outputRevision}. Read these changed files: ${attempt.review.files.map(({ file }) => file).join(', ')}. Report findings and checks still owed; do not edit.\n\n${prompt}` });
           }
           return attempt.review;

@@ -92,7 +92,12 @@ export function ledger(root, id) {
         const temp = `${file}.${randomUUID()}.tmp`;
         try {
           const record = read();
+          const before = { status: record.status, current: record.current ?? null, approval: record.approval?.revision ?? null };
           const result = operation(record);
+          const after = { status: record.status, current: record.current ?? null, approval: record.approval?.revision ?? null };
+          if (before.status !== after.status || before.current !== after.current || before.approval !== after.approval) {
+            (record.transitions ??= []).push({ at: new Date().toISOString(), before, after });
+          }
           writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx', flush: true });
           renameSync(temp, file);
           return result;

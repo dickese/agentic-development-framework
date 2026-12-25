@@ -4,6 +4,8 @@ All notable framework changes are recorded here.
 
 ## Unreleased
 
+- Issue #7 (operational implementation, branch `feature/issue-7-operational-orchestrator`): dynamic Orchestrator allocation (`allocation.mjs` — role/complexity/risk → profile+variant, agent-heavy for critical work, hard review/visual independence, recorded reasons), dedicated Orchestrator session lifecycle with persisted registry and context reconstruction from ledger state (`orchestrator.mjs`, `framework_session_start|inspect|recover`, `framework-orchestrator` agent), attempt deadlines with overdue→`unknown` reconciliation and retry keys, managed `framework_engineering` invocation bound to the current attempt, additive task allocation hints (`role`, `complexity`, `timeout_ms`), six 9Router executor profiles in the Photo App project config, ADR-001, and orchestrator/allocation tests (23 passing). Runtime success still never implies Core acceptance.
+
 - Define the runtime adapter contract, capability model, and execution governance; target OpenCode first and keep LoopForge optional.
 - Add an OpenCode 2.6.7 adapter with guarded dispatch, native child reviews, filesystem-backed attempt reconciliation, and operator-controlled evidence acceptance.
 

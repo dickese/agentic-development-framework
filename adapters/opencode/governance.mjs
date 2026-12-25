@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { digest, ledger, readLocal, relativeFile, requireGate, taskPackage, withLock } from './artifacts.mjs';
+import { attemptDeadline, selectProfile } from './allocation.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 10_000 }).trimEnd();
 const denyAll = { action: '*', resource: '*', effect: 'deny' };
@@ -57,7 +58,7 @@ export function snapshot(root, task, attempt, initial = false) {
   return { files, revision: digest(JSON.stringify([current.commit, files])) };
 }
 
-export function prepare(root, { taskId, key, profiles, directory, parentID }) {
+export function prepare(root, { taskId, key, profiles, directory, parentID, engineeringProfile }) {
   requireGate(/^[a-zA-Z0-9-]{1,80}$/.test(key), 'INVALID_ATTEMPT', key);
   const store = ledger(root, taskId);
   return withLock(path.join(root, 'execution-history', 'opencode', 'dispatch.lock'), () => store.update((record) => {
@@ -78,9 +79,7 @@ export function prepare(root, { taskId, key, profiles, directory, parentID }) {
       requireGate(accepted.workspace === directory, 'DEPENDENCY_BLOCKED', 'Dependency outputs must be in the same worktree');
       baseline.push(...accepted.output.files.filter((entry) => !baseline.some(({ file }) => file === entry.file)));
     }
-    const required = task.execution.allocation.required_capabilities ?? [];
-    const profile = profiles.find(({ capabilities }) => required.every((item) => capabilities.includes(item)));
-    requireGate(profile, 'CAPABILITY_UNAVAILABLE', required.join(', '));
+    const { profile, allocation } = selectProfile(task, profiles);
     const target = workspace(root, task, directory);
     requireGate(record.approval.directory === target.directory, 'WORKSPACE_CONFLICT', 'Unapproved worktree');
     for (const file of readdirSync(path.join(root, 'execution-history', 'opencode'))) {
@@ -91,7 +90,10 @@ export function prepare(root, { taskId, key, profiles, directory, parentID }) {
     }
     const attempt = {
       id: randomUUID(), sessionID: `ses_${randomUUID().replaceAll('-', '')}`, parentID,
-      key, profile: profile.id, taskRevision: revision, context: references, workspace: target, baseline,
+      key, profile: profile.id, allocation, deadline_at: attemptDeadline(task, profile),
+      model: { requested: profile.model ?? null, variant: allocation.resolved_variant },
+      ...(engineeringProfile ? { engineeringProfile } : {}),
+      taskRevision: revision, context: references, workspace: target, baseline,
       status: 'reserved', started_at: new Date().toISOString(),
     };
     snapshot(root, task, attempt, true);
@@ -108,11 +110,13 @@ export function reconcile(root, taskId, key, session) {
     requireGate(attempt && attempt.sessionID === session.id, 'INVALID_ATTEMPT', key);
     if (!['reserved', 'running', 'unknown'].includes(attempt.status)) return attempt;
     if (!session.outcome || session.time?.busy != null && session.time.busy > (session.time.idle ?? 0)) return attempt;
-    attempt.status = session.outcome === 'interrupted' ? 'cancelled' : session.outcome;
+    const expired = attempt.deadline_at && (session.time?.idle ?? Date.parse(attempt.timed_out_at)) > Date.parse(attempt.deadline_at);
+    attempt.status = session.outcome === 'interrupted' ? 'cancelled' : expired ? 'failed' : session.outcome;
+    if (session.model) attempt.actualModel = session.model;
     attempt.result = {
       schema_version: '1.0', task_id: taskId, attempt_id: attempt.id,
       runtime_run_id: session.id, executor_profile: attempt.profile,
-      status: attempt.status, summary: `OpenCode session ${session.outcome}`,
+      status: attempt.status, summary: `OpenCode session ${session.outcome}${expired ? ' after the attempt deadline' : ''}`,
       outputs: [], verification: { status: 'not-run' },
       context_hash: attempt.taskRevision, started_at: attempt.started_at, finished_at: new Date().toISOString(),
     };
@@ -137,8 +141,17 @@ export function accept(root, taskId, packet) {
       return entry.path;
     };
     const criteria = task.acceptance_criteria.map(({ id }) => evidence(packet.criteria?.[id], id));
-    const checks = [...task.verification.required ?? [], ...task.verification.conditional ?? []]
-      .map((id) => evidence(packet.checks?.[id], id));
+    const checks = [...task.verification.required ?? [], ...task.verification.conditional ?? []].map((id) => {
+      const entry = packet.checks?.[id];
+      const file = evidence(entry, id);
+      if (attempt.engineeringProfile) {
+        const latest = (attempt.engineering ?? []).findLast((operation) => operation.check === id &&
+          operation.output_revision === output.revision);
+        requireGate(latest?.passed && latest.path === file && latest.hash === entry.hash,
+          'EVIDENCE_INCOMPLETE', `Current managed operation required: ${id}`);
+      }
+      return file;
+    });
     requireGate(attempt.review?.status === 'succeeded' && packet.review?.sessionID === attempt.review.sessionID &&
       attempt.review.outputRevision === output.revision, 'EVIDENCE_INCOMPLETE', 'Independent review required');
     const review = evidence(packet.review, 'Independent review');
