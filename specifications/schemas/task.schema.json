@@ -278,6 +278,9 @@
         },
         "human_approval": {
           "type": "object",
+          "description": "Optional policy annotation. Human approval and acceptance are mandatory regardless of whether this object is present.",
+          "additionalProperties": false,
+          "required": ["required_before_execution", "required_before_acceptance"],
           "properties": {
             "required_before_execution": {
               "const": true

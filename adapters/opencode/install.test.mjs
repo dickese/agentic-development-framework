@@ -88,7 +88,8 @@ test('explicit adoption migrates only known bytes and records canonical ownershi
   const schema = 'specifications/schemas/task.schema.json';
   const skill = 'skills/global/context-engineering/SKILL.md';
   const old = { [schema]: 'old schema', [skill]: 'old skill' };
-  writeFileSync(adoptionPath, JSON.stringify({ [command]: manifest.files[command].sha256,
+  writeFileSync(adoptionPath, JSON.stringify({
+    ...Object.fromEntries(Object.entries(manifest.files).map(([name, entry]) => [name, entry.sha256])),
     ...Object.fromEntries(Object.entries(old).map(([name, bytes]) => [name, sha(bytes)])) }));
   const git = (...args) => execFileSync('git', args, { cwd: source, stdio: 'pipe' });
   git('init');
@@ -118,6 +119,24 @@ test('explicit adoption migrates only known bytes and records canonical ownershi
   assert.equal(readFileSync(target.file(skill), 'utf8'), 'unreviewed local edit');
   writeFileSync(target.file(skill), old[skill]);
 
+  const preload = path.join(target.root, 'fail-manifest.mjs');
+  writeFileSync(preload, `
+    import fs from 'node:fs';
+    import path from 'node:path';
+    import { syncBuiltinESMExports } from 'node:module';
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (file, ...args) => {
+      if (path.basename(file).startsWith('.framework-install.json.')) throw new Error('Injected manifest failure');
+      return write(file, ...args);
+    };
+    syncBuiltinESMExports();
+  `);
+  const interrupted = spawnSync(process.execPath,
+    ['--import', pathToFileURL(preload).href, localInstaller, target.workspace, ...optIn, '--apply'], { encoding: 'utf8' });
+  assert.equal(interrupted.status, 1);
+  assert.match(interrupted.stderr, /Injected manifest failure/);
+  assert.equal(existsSync(target.file(manifestPath)), false);
+  assert.equal(sha(readFileSync(target.file(skill))), manifest.files[skill].sha256);
   const apply = run(...optIn, '--apply');
   assert.equal(apply.status, 0, apply.stderr);
   const installed = JSON.parse(readFileSync(target.file(manifestPath)));
@@ -128,6 +147,15 @@ test('explicit adoption migrates only known bytes and records canonical ownershi
   }
   assert.equal(readFileSync(target.file('.opencode/framework.json'), 'utf8'), 'project config');
   assert.deepEqual(JSON.parse(run().stdout).counts.files, { 'reuse-owned': Object.keys(installed.files).length });
+
+  const unowned = 'local file with a forged ownership record';
+  writeFileSync(target.file(command), unowned);
+  installed.files[command].sha256 = sha(unowned);
+  writeFileSync(target.file(manifestPath), JSON.stringify(installed));
+  const forged = run(...optIn, '--apply');
+  assert.equal(forged.status, 1);
+  assert.match(forged.stdout, /Manifest entry does not match its canonical source/);
+  assert.equal(readFileSync(target.file(command), 'utf8'), unowned);
 });
 
 test('installer preserves the previous manifest if a reused owned resource changes during apply', (t) => {

@@ -159,7 +159,15 @@ function planDirectories(workspace, resources) {
 function parseManifest(buffer) {
   const parsed = JSON.parse(buffer.toString('utf8'));
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema_version !== 1 || typeof parsed.source_revision !== 'string' || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(parsed.source_revision) || !parsed.files || typeof parsed.files !== 'object' || Array.isArray(parsed.files)) throw new Error('Unsupported or malformed manifest');
-  for (const [rel, entry] of Object.entries(parsed.files)) if (!isSafeRel(rel) || !entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(entry.sha256)) throw new Error(`Malformed manifest entry: ${rel}`);
+  const commit = resolveCommit(parsed.source_revision);
+  if (commit !== parsed.source_revision) throw new Error('Manifest source revision is not a full commit ID');
+  const canonical = new Map(collectResources(commit).map((resource) => [resource.target, resource]));
+  for (const [rel, entry] of Object.entries(parsed.files)) {
+    const resource = canonical.get(rel);
+    if (!resource || entry?.source !== resource.source || entry.sha256 !== resource.sha256) {
+      throw new Error(`Manifest entry does not match its canonical source: ${rel}`);
+    }
+  }
   return parsed;
 }
 function readManifest(workspace, directoryPlan, issues) {
@@ -172,11 +180,9 @@ function readManifest(workspace, directoryPlan, issues) {
 }
 function planFiles(workspace, resources, commit, directoryPlan, previous, adoption, issues) {
   const prevFiles = previous.manifest?.files ?? {};
-  const desired = new Set(resources.map(({ target }) => target));
   const ownedAfter = Object.create(null);
   const actions = [];
   const writes = [];
-  for (const [rel, entry] of Object.entries(prevFiles)) if (!desired.has(rel)) ownedAfter[rel] = entry;
   for (const r of resources) {
     const rel = r.target, entry = { path: rel, source: r.source, action: null, owned_after: false };
     if (!stateOk(directoryPlan.states.get(parentOf(rel)))) { actions.push({ ...entry, action: 'blocked' }); continue; }

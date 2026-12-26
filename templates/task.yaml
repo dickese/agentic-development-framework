@@ -44,7 +44,4 @@ task:
     references: []
     skills: []
     budget_profile: standard
-  human_approval:
-    required_before_execution: true
-    required_before_acceptance: true
   outputs: []
