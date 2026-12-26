@@ -3,6 +3,7 @@ id: ui-ux-design
 version: 1.0.0
 category: frontend
 purpose: Design and evaluate usable, coherent interfaces using project constraints and evidence-backed design patterns.
+description: "Design and evaluate usable, coherent interfaces using project constraints, design patterns, typography, layout, and accessibility guidance."
 triggers: [new-ui, ux-flow-design, visual-redesign, interface-review]
 exclusions: [backend-only, infrastructure-only]
 prerequisites: [condition:approved-task-or-design-request]

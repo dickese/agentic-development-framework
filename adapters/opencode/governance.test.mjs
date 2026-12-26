@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import Ajv from 'ajv/dist/2020.js';
+import { parse } from 'yaml';
 import { digest, ledger, taskPackage } from './artifacts.mjs';
 import { accept, executorPermissions, prepare, reconcile, reviewPermissions, snapshot } from './governance.mjs';
 
@@ -37,6 +40,34 @@ function fixture(t, dependencies = []) {
       });
     } };
 }
+
+test('canonical skills have valid metadata and OpenCode discovery descriptions', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const schema = JSON.parse(readFileSync(path.join(root, 'specifications/schemas/skill.schema.json')));
+  const validate = new Ajv({ allErrors: true }).compile(schema);
+  const skills = path.join(root, 'skills/global');
+  for (const id of readdirSync(skills)) {
+    const [, frontmatter] = readFileSync(path.join(skills, id, 'SKILL.md'), 'utf8').split(/^---\r?\n/m);
+    const meta = parse(frontmatter);
+    assert.ok(validate(meta), `${id}: ${JSON.stringify(validate.errors)}`);
+    assert.equal(meta.id, id);
+    assert.match(meta.description, /\S/);
+  }
+});
+
+test('operator validates the same Task and context as approval without touching the ledger', (t) => {
+  const f = fixture(t);
+  const operator = fileURLToPath(new URL('./operator.mjs', import.meta.url));
+  const validate = () => execFileSync(process.execPath, [operator, 'validate', f.taskId], { cwd: f.root, stdio: 'pipe' });
+  const compiled = taskPackage(f.root, f.taskId);
+  assert.deepEqual(JSON.parse(validate()), { taskId: f.taskId, revision: compiled.revision, references: compiled.references });
+  const source = path.join(f.root, 'tasks', `${f.taskId}.yaml`);
+  for (const change of [{ dependencies: ['TASK-002'] }, { human_approval: { required_before_execution: false } }]) {
+    writeFileSync(source, JSON.stringify({ schema_version: '1.0', task: { ...f.task, ...change } }));
+    assert.throws(validate, (err) => err.status === 1 && /INVALID_TASK/.test(err.stderr));
+  }
+  assert.equal(existsSync(path.join(f.root, 'execution-history')), false);
+});
 
 test('dispatch rejects unapproved, blocked, and unavailable tasks', (t) => {
   const f = fixture(t, [{ task_id: 'TASK-002', relation: 'blocks' }]);

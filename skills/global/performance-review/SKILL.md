@@ -3,6 +3,7 @@ id: performance-review
 version: 1.0.0
 category: quality
 purpose: Detect material performance risks and validate optimizations through measurement rather than intuition.
+description: "Detect material latency or throughput risks and validate performance optimizations with measurement evidence."
 triggers: [performance-regression, latency-or-throughput-change, large-data-path, performance-review-requested]
 exclusions: [change-with-no-material-performance-impact]
 prerequisites: [condition:approved-task]

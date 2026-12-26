@@ -3,6 +3,7 @@ id: minimal-implementation
 version: 1.0.0
 category: core
 purpose: Minimize unnecessary code and dependencies without weakening correctness, safety, or approved scope.
+description: "Apply minimal-implementation discipline: reuse first, restrain dependencies, and avoid unnecessary code without weakening correctness, safety, or approved scope."
 triggers: [implementation, refactoring, solution-selection]
 exclusions: []
 prerequisites: [skill:framework-operating-contract]

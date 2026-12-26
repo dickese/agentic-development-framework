@@ -3,6 +3,7 @@ id: brainstorming
 version: 1.0.0
 category: discovery
 purpose: Facilitate collaborative exploration and decision-making before solution design or planning.
+description: "Facilitate collaborative exploration and comparison of solution options when a request is ambiguous or exploratory, before solution design or task planning."
 triggers: [explore-options, uncertain-solution-direction, new-product-or-feature]
 exclusions: [explicit-implementation-of-approved-design]
 prerequisites: [skill:requirement-discovery]

@@ -3,6 +3,7 @@ id: worktree-management
 version: 1.0.0
 category: workflow
 purpose: Safely allocate, reconcile, integrate, retain, and clean up managed Git worktrees used by parallel executions.
+description: "Safely allocate, reconcile, integrate, retain, and clean up managed Git worktrees used by parallel executions."
 triggers: [parallel-task-dispatch, task-integration, task-execution-ended, feature-merged, worktree-maintenance]
 exclusions: [discussion-only, unmanaged-user-workspace]
 prerequisites: [condition:repository-identified, skill:git-delivery]
@@ -11,7 +12,9 @@ conflicts: []
 context:
   priority: conditional
   estimated_tokens: 1700
-sources: []
+sources:
+  - framework: specifications/architecture/worktree-lifecycle.md
+    concepts: [worktree-lifecycle, worktree-cleanup, integration-coordination]
 ---
 
 # Worktree Management

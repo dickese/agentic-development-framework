@@ -3,6 +3,7 @@ id: code-review
 version: 1.0.0
 category: quality
 purpose: Independently assess changes against approved scope, correctness, project constraints, and verification evidence.
+description: "Independently review changes against approved scope, correctness, project constraints, and verification evidence, producing severity-ranked findings and a verdict."
 triggers: [review-requested, implementation-ready-for-review]
 exclusions: []
 prerequisites: [condition:implementation-output]

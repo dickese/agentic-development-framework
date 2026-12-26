@@ -3,6 +3,7 @@ id: frontend-engineering
 version: 1.0.0
 category: frontend
 purpose: Implement production-quality frontend behavior and interfaces consistent with project architecture and design constraints.
+description: "Implement production-quality frontend behavior and interface states consistent with project architecture, existing components, and design constraints."
 triggers: [frontend-feature, component-change, page-change, client-state-or-interaction]
 exclusions: [backend-only, infrastructure-only]
 prerequisites: [condition:approved-task, skill:ui-ux-design]

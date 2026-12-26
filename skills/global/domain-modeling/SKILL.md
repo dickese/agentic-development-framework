@@ -3,6 +3,7 @@ id: domain-modeling
 version: 1.0.0
 category: discovery
 purpose: Establish a precise, consistent domain vocabulary and model the important concepts, states, invariants, and relationships.
+description: "Clarify ambiguous domain terms and model important concepts, states, invariants, and relationships into a precise shared vocabulary."
 triggers: [domain-terms-ambiguous, business-rules-complex, cross-module-domain-change]
 exclusions: [simple-technical-change-with-no-domain-impact]
 prerequisites: [skill:requirement-discovery]

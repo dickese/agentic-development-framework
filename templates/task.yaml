@@ -29,9 +29,12 @@ task:
       mode: capability-based
       max_parallel: 1
       required_capabilities: []
+      role: implementation
+      complexity: medium
+    timeout_ms: 1800000
     workspace:
       isolation: git-worktree
-      write_scope: []
+      write_scope: [frontend/src/example.ts]
   verification:
     risk_level: medium
     profile: medium

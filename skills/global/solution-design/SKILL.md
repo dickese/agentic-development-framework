@@ -3,6 +3,7 @@ id: solution-design
 version: 1.1.0
 category: planning
 purpose: Turn approved requirements into a decision-ready feature design while preserving human ownership and traceable artifacts.
+description: "Turn a clarified problem into approved, decision-ready solution options with tradeoff analysis before task planning or implementation."
 triggers: [solution-direction-needed, architecture-choice, feature-design]
 exclusions: [implementation-only-task-with-approved-design]
 prerequisites: [skill:requirement-discovery]

@@ -3,6 +3,7 @@ id: security-review
 version: 1.0.0
 category: quality
 purpose: Identify security and privacy risks in proposed or implemented changes and verify proportionate mitigations.
+description: "Identify security and privacy risks in proposed or implemented changes involving authentication, data, secrets, input, or trust boundaries."
 triggers: [authentication, authorization, personal-data, secrets, file-upload, external-input, trust-boundary, security-review-requested]
 exclusions: [change-with-no-security-relevant-surface]
 prerequisites: [condition:approved-task]

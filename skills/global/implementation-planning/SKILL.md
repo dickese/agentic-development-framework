@@ -3,6 +3,7 @@ id: implementation-planning
 version: 1.0.0
 category: planning
 purpose: Translate an approved feature design into repository-scoped implementation specifications without duplicating the feature design or fragmenting work into microtasks.
+description: "Translate an approved feature design into repository-scoped implementation specifications without duplicating the feature design or fragmenting work into microtasks."
 triggers: [approved-feature-needs-repository-implementation-plan, multi-repository-feature]
 exclusions: [small-self-contained-change, implementation-already-fully-specified]
 prerequisites: [skill:solution-design, condition:approved-feature-design]

@@ -3,6 +3,7 @@ id: framework-artifact-authoring
 version: 1.0.0
 category: core
 purpose: Create or update durable framework artifacts using the exact canonical template, schema, path, and approval rules.
+description: "Create or update durable framework artifacts (requirements, ADRs, tasks, context packages, handoffs) using the exact canonical template, schema, and path."
 triggers: [persist-requirement, record-approved-decision, create-approved-task-plan, create-context-package, create-handoff, durable-artifact-request]
 exclusions: [discussion-only, ephemeral-analysis, unapproved-architecture-decision, unapproved-task-decomposition]
 prerequisites: [skill:framework-operating-contract]
@@ -13,6 +14,7 @@ context:
   estimated_tokens: 1200
 sources:
   - framework: specifications/architecture/skill-governance.md
+    concepts: [canonical-templates, artifact-schemas, approval-state]
   - repo: https://github.com/addyosmani/agent-skills
     concepts: [documentation-and-adrs, living-documentation]
   - repo: https://github.com/mattpocock/skills

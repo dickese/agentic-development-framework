@@ -8,10 +8,15 @@ import { DEFAULT_PROFILE_REF, captureUi, loadProfile, runCheck, startApp, stopAp
 const [action, taskId, argument, note] = process.argv.slice(2);
 const root = process.cwd();
 try {
-  requireGate(taskId && action, 'USAGE', 'approve TASK-ID <worktree> <approval-reference> | status TASK-ID | output TASK-ID | hash TASK-ID <evidence-path> | accept TASK-ID <packet-path> | check TASK-ID <checkId> [profileRef] | start TASK-ID [profileRef] | wait-ready TASK-ID [profileRef] | capture-ui TASK-ID [profileRef] | stop TASK-ID [profileRef]');
+  requireGate(taskId && action, 'USAGE', 'validate TASK-ID | approve TASK-ID <worktree> <approval-reference> | status TASK-ID | output TASK-ID | hash TASK-ID <evidence-path> | accept TASK-ID <packet-path> | check TASK-ID <checkId> [profileRef] | start TASK-ID [profileRef] | wait-ready TASK-ID [profileRef] | capture-ui TASK-ID [profileRef] | stop TASK-ID [profileRef]');
   const store = ledger(root, taskId);
   let result;
   switch (action) {
+    case 'validate': {
+      const { revision, references } = taskPackage(root, taskId);
+      result = { taskId, revision, references };
+      break;
+    }
     case 'approve':
       requireGate(note?.trim(), 'POLICY_DENIED', 'Supply the human approval reference');
       result = store.update((record) => {

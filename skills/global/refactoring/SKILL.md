@@ -3,6 +3,7 @@ id: refactoring
 version: 1.0.0
 category: implementation
 purpose: Improve internal structure while preserving externally observable behavior and approved scope.
+description: "Improve internal code structure while preserving externally observable behavior and approved scope; exclude feature work disguised as refactoring."
 triggers: [approved-refactor, complexity-reduction, duplication-removal, maintainability-change]
 exclusions: [feature-work-disguised-as-refactor]
 prerequisites: [condition:approved-task, skill:codebase-understanding]

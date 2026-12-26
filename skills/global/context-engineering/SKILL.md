@@ -3,6 +3,7 @@ id: context-engineering
 version: 1.1.0
 category: core
 purpose: Compile the smallest sufficient, reproducible, task-specific context package while preserving all controlling constraints.
+description: "Compile the smallest sufficient, reproducible, task-specific context package while preserving all controlling constraints."
 triggers: [all-framework-managed-work]
 exclusions: []
 prerequisites: [skill:framework-operating-contract, skill:skill-selection]
