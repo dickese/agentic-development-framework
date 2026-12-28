@@ -37,11 +37,20 @@ function taskView(root, taskId) {
   } catch (e) { error = e.message; }
   const approved = approval?.revision === revision && revision !== null && !plan?.stale.length;
   const current = record.current ? record.attempts[record.current] : null;
+  const activeAttempt = current && ['reserved', 'running', 'unknown'].includes(current.status);
+  const legacyDispatchable = approved && depsAccepted && ['ready', 'failed', 'cancelled'].includes(status) && !error;
+  let next_action = 'blocked';
+  if (status === 'done') next_action = 'complete';
+  else if (status === 'review') {
+    next_action = !approved ? 'review-stale-or-unapproved' : !depsAccepted || error ? 'review-blocked' : 'verify-review';
+  } else if (activeAttempt) next_action = current.status === 'unknown' ? 'reconcile-unknown' : 'wait-for-attempt';
+  else if (approved && depsAccepted && !error && status === 'ready') next_action = 'dispatch';
+  else if (['failed', 'cancelled'].includes(status)) next_action = 'awaiting-disposition';
   return {
     task_id: taskId, ledger_status: record.status, task_revision: revision, effective_status: status,
     ...(plan ? { plan_id: plan.id, plan_stale: plan.stale } : {}),
     approval_current: approved, blocking_dependencies: blocking, dependencies_accepted: depsAccepted,
-    dispatchable: approved && depsAccepted && ['ready', 'failed', 'cancelled'].includes(status) && !error,
+    dispatchable: legacyDispatchable, next_action,
     current_attempt: current ? {
       key: current.key, id: current.id, profile: current.profile, status: current.status,
       allocation: current.allocation ?? null, deadline_at: current.deadline_at ?? null,
@@ -57,6 +66,7 @@ export function orchestrationSnapshot(root) {
   return {
     tasks,
     ready: tasks.filter((t) => t.dispatchable).map((t) => t.task_id),
+    automatic_ready: tasks.filter((t) => t.next_action === 'dispatch').map((t) => t.task_id),
     in_review: tasks.filter((t) => t.ledger_status === 'review').map((t) => t.task_id),
     done: tasks.filter((t) => t.ledger_status === 'done').map((t) => t.task_id),
   };
@@ -183,6 +193,7 @@ export function buildOrchestratorContext(root) {
     tasks: selected.map((t) => ({
       task_id: t.task_id, ledger_status: t.ledger_status, task_revision: t.task_revision,
       approval_current: t.approval_current, dispatchable: t.dispatchable,
+      next_action: t.next_action, ...(t.retry_key ? { retry_key: t.retry_key } : {}),
       ...(t.plan_id ? { plan_id: t.plan_id, plan_stale: t.plan_stale } : {}),
       blocking_dependencies: t.blocking_dependencies, dependencies_accepted: t.dependencies_accepted,
       current_attempt: t.current_attempt ? {
@@ -192,6 +203,7 @@ export function buildOrchestratorContext(root) {
       } : null,
     })),
     ready: selected.filter((task) => task.dispatchable).map((task) => task.task_id),
+    automatic_ready: selected.filter((task) => task.next_action === 'dispatch').map((task) => task.task_id),
     overdue: overdue.slice(0, 24),
     omitted_tasks: snapshot.tasks.length - selected.length,
     omitted_overdue: Math.max(0, overdue.length - 24),

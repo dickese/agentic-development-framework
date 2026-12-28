@@ -112,6 +112,54 @@ test('scheduling snapshot, retry keys, and overdue reconciliation never infer su
     parentID: 'ses_p', profiles: f.profiles }).attempt.id, attempt.id);
 });
 
+test('snapshot derives managed next actions from persisted dependency and attempt state', (t) => {
+  const f = fixture(t);
+  f.approve();
+  assert.equal(orchestrationSnapshot(f.root).tasks[0].next_action, 'dispatch');
+  f.task.dependencies = [{ task_id: 'TASK-999', relation: 'blocks' }];
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  const blocked = orchestrationSnapshot(f.root).tasks[0];
+  assert.equal(blocked.dispatchable, false);
+  assert.equal(blocked.next_action, 'blocked');
+
+  f.task.dependencies = [];
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  f.approve();
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', directory: f.directory, parentID: 'ses_p', profiles: f.profiles });
+  f.store.update((r) => { r.attempts.one.status = 'unknown'; });
+  const unknown = orchestrationSnapshot(f.root).tasks[0];
+  assert.equal(unknown.next_action, 'reconcile-unknown');
+  assert.equal(unknown.dispatchable, false);
+  f.store.update((r) => { r.attempts.one.status = 'running'; r.status = 'in_progress'; });
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  const rebuilt = buildOrchestratorContext(f.root);
+  assert.equal(rebuilt.snapshot.tasks[0].next_action, 'verify-review');
+  assert.equal(rebuilt.context.tasks[0].next_action, 'verify-review');
+  assert.equal(rebuilt.snapshot.tasks[0].dispatchable, false);
+  assert.deepEqual(rebuilt.snapshot.automatic_ready, []);
+});
+
+test('review hints require current approval and failures preserve legacy manual readiness', (t) => {
+  const f = fixture(t);
+  f.approve();
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', directory: f.directory, parentID: 'ses_p', profiles: f.profiles });
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  f.task.title = 'Changed after execution';
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  const staleReview = orchestrationSnapshot(f.root).tasks[0];
+  assert.equal(staleReview.next_action, 'review-stale-or-unapproved');
+  assert.equal(staleReview.dispatchable, false);
+
+  const failed = fixture(t);
+  failed.approve();
+  const prepared = prepare(failed.root, { taskId: 'TASK-001', key: 'one', directory: failed.directory, parentID: 'ses_p', profiles: failed.profiles });
+  reconcile(failed.root, 'TASK-001', 'one', { id: prepared.attempt.sessionID, outcome: 'failed' });
+  const failedTask = orchestrationSnapshot(failed.root).tasks[0];
+  assert.equal(failedTask.dispatchable, true);
+  assert.equal(failedTask.next_action, 'awaiting-disposition');
+  assert.deepEqual(orchestrationSnapshot(failed.root).automatic_ready, []);
+});
+
 test('orchestrator context reconstruction is identical after simulated session loss', (t) => {
   const f = fixture(t);
   f.approve();
