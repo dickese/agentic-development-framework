@@ -174,7 +174,7 @@ export function prepare(root, { taskId, key, profiles, directory, parentID, engi
         'Every required verification check needs a configured engineering route');
     }
     const attemptId = pending?.attemptId ?? randomUUID();
-    const taskBranch = spec ? `${managed.taskBranchPrefix}/${taskId}/${attemptId}` : null;
+    const taskBranch = spec ? `${spec.taskBranchPrefix ?? managed.taskBranchPrefix}/${taskId}/${attemptId}` : null;
     if (spec) {
       if (!pending) store.update((value) => {
         value.provisioning = { key, attemptId, taskRevision: revision, planId: plan?.id, spec };
@@ -459,12 +459,14 @@ function deliverPushLocked(root, taskId, { branch, remote = 'origin' } = {}) {
   requireGate(!record.delivery.destination || record.delivery.destination === destination, 'POLICY_DENIED', 'Push remote URL changed');
   const ref = `refs/heads/${branch}`;
   let observed = remoteRefSha(worktree, url, ref);
+  requireGate(observed === null || observed === commit, 'POLICY_DENIED', 'Remote branch already points to another commit');
   if (!record.delivery.destination) ledger(root, taskId).update((r) => {
     r.delivery = { ...r.delivery, branch, remote, destination, state: 'push-intent' };
   });
   if (observed !== commit) {
     requireGate(!record.delivery.remoteSha, 'POLICY_DENIED', 'Previously observed remote branch changed');
-    gitRun(worktree, 'push', '--no-follow-tags', '--', url, `${commit}:${ref}`);
+    // An empty expected value is create-only: an existing ref cannot be updated.
+    gitRun(worktree, 'push', '--no-follow-tags', `--force-with-lease=${ref}:`, '--', url, `${commit}:${ref}`);
     observed = remoteRefSha(worktree, url, ref);
   }
   requireGate(observed === commit, 'POLICY_DENIED', 'Remote ref SHA does not match delivered commit');

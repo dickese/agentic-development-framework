@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import { parse } from 'yaml';
 import { digest, ledger, taskPackage } from './artifacts.mjs';
-import { accept, approveTask, authorizeRepair, executorPermissions, prepare, reconcile, reviewPermissions, snapshot } from './governance.mjs';
+import { accept, approveTask, authorizeRepair, deliverCommit, executorPermissions, prepare, reconcile, reviewPermissions, snapshot } from './governance.mjs';
 import { approvePlan, proposePlan, inspectPlanning } from './planning.mjs';
 import { runAttemptEngineering, selectAdvanceAction } from './orchestrator.mjs';
 
@@ -43,10 +43,15 @@ function fixture(t, dependencies = []) {
     } };
 }
 
-function managedPlan(f, options = {}) {
-  const entry = { kind: 'task', id: f.taskId, path: `tasks/${f.taskId}.yaml` };
-  const view = inspectPlanning(f.root, { entry });
-  const plan = proposePlan(f.root, { entry, basis: view.basis, summary: 'Managed execution', findings: [], changes: [], tasks: [f.taskId] });
+function managedPlan(f, options = {}, tasks = [f.taskId]) {
+  const taskEntry = (id) => ({ kind: 'task', id, path: `tasks/${id}.yaml` });
+  let input = { entry: taskEntry(f.taskId) };
+  if (tasks.length > 1) {
+    writeFileSync(path.join(f.root, 'fixture-requirement.md'), 'Verify the dependent fixture outputs');
+    input = { entry: { kind: 'requirement', id: 'FR-1', path: 'fixture-requirement.md' }, context: tasks.map(taskEntry) };
+  }
+  const view = inspectPlanning(f.root, input);
+  const plan = proposePlan(f.root, { ...input, basis: view.basis, summary: 'Managed execution', findings: [], changes: [], tasks });
   const repository = path.join(f.root, f.task.repository);
   execFileSync('git', ['branch', 'main'], { cwd: repository, stdio: 'pipe' });
   const supplied = { managedRoot: 'managed', targetBranch: 'main', taskBranchPrefix: 'task' };
@@ -72,6 +77,8 @@ test('managed Plan grant reserves an idempotent clean linked worktree at the tas
   assert.equal(prepared.attempt.workspace.directory, expected);
   assert.equal(prepared.attempt.workspace.commit, execFileSync('git', ['rev-parse', 'HEAD'], { cwd: expected, encoding: 'utf8' }).trim());
   assert.ok(gitState(repository).includes(`worktree ${expected.split(path.sep).join('/')}\0`));
+  assert.equal(execFileSync('git', ['branch', '--show-current'], { cwd: expected, encoding: 'utf8' }).trim(),
+    `task/${f.taskId}/${prepared.attempt.id}`);
   const duplicate = prepare(f.root, request);
   assert.equal(duplicate.duplicate, true);
   assert.equal(duplicate.attempt.id, prepared.attempt.id);
@@ -138,6 +145,38 @@ test('a failed protected check requires operator-authorized repair in a fresh ma
   assert.equal(readFileSync(path.join(failed.attempt.workspace.directory, 'a.txt'), 'utf8'), 'wrong');
   assert.equal(f.store.read().attempts.one.engineering[0].passed, false);
   assert.equal(f.store.read().acceptance, undefined);
+});
+
+test('managed dependent dispatch waits for certified accepted delivery in the target base', (t) => {
+  const upstreamId = 'TASK-002';
+  const f = fixture(t, [{ task_id: upstreamId, relation: 'blocks', required_artifacts: ['repo/upstream.txt'] }]);
+  const upstreamTask = { ...f.task, id: upstreamId, dependencies: [], scope: { in: ['upstream.txt'], out: [] },
+    execution: { ...f.task.execution, workspace: { isolation: 'git-worktree', write_scope: ['repo/upstream.txt'] } } };
+  writeFileSync(path.join(f.root, `tasks/${upstreamId}.yaml`), JSON.stringify({ schema_version: '1.0', task: upstreamTask }));
+  const { repository } = managedPlan(f, { mode: 'plan' }, [f.taskId, upstreamId]);
+  const request = { ...f.request, directory: undefined };
+  const { attempt } = prepare(f.root, { ...request, taskId: upstreamId });
+  writeFileSync(path.join(attempt.workspace.directory, 'upstream.txt'), 'approved fixture artifact');
+  reconcile(f.root, upstreamId, request.key, { id: attempt.sessionID, outcome: 'succeeded' });
+  const output = snapshot(f.root, upstreamTask, attempt);
+  const evidence = { passed: true, path: 'execution-history/test-evidence.txt', hash: digest('unit fixture evidence') };
+  writeFileSync(path.join(f.root, evidence.path), 'unit fixture evidence');
+  ledger(f.root, upstreamId).update((record) => {
+    record.attempts[request.key].review = { status: 'succeeded', outputRevision: output.revision, sessionID: 'ses_fixture_review' };
+  });
+  accept(f.root, upstreamId, { attemptId: attempt.id, outputRevision: output.revision, approval: 'unit fixture acceptance',
+    criteria: { 'AC-1': evidence }, checks: { 'test command': evidence }, review: { ...evidence, sessionID: 'ses_fixture_review' } });
+  assert.throws(() => prepare(f.root, request), /requires a certified delivery/);
+  const delivery = deliverCommit(f.root, upstreamId, { message: 'Deliver upstream fixture artifact' });
+  assert.throws(() => prepare(f.root, request), /not an ancestor/);
+  const git = (...args) => execFileSync('git', args, { cwd: repository, stdio: 'pipe' });
+  git('update-ref', 'refs/heads/main', delivery.commit, attempt.workspace.commit);
+  const { attempt: dependent } = prepare(f.root, request);
+  assert.equal(dependent.workspace.commit, delivery.commit);
+  assert.equal(dependent.integratedDependencies[0].commit, delivery.commit);
+  assert.deepEqual(snapshot(f.root, f.task, dependent).files, []);
+  writeFileSync(path.join(dependent.workspace.directory, 'upstream.txt'), 'unapproved');
+  assert.throws(() => snapshot(f.root, f.task, dependent), /POLICY_DENIED/);
 });
 
 test('canonical skills have valid metadata and OpenCode discovery descriptions', () => {

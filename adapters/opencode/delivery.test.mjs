@@ -85,6 +85,18 @@ test('a recorded push destination cannot be changed by a later caller', (t) => {
   assert.throws(() => deliverPush(f.root, f.id, { branch: 'other-branch' }), /already bound/i);
 });
 
+test('first delivery cannot fast-forward a preexisting remote branch', (t) => {
+  const f = fixture(t);
+  const git = (...args) => execFileSync('git', args, { cwd: f.worktree, encoding: 'utf8' }).trim();
+  const base = git('rev-parse', 'HEAD');
+  const ref = 'refs/heads/delivery-test';
+  git('push', 'origin', `${base}:${ref}`);
+  deliverCommit(f.root, f.id, { message: 'delivery' });
+  assert.throws(() => deliverPush(f.root, f.id, { branch: 'delivery-test' }), /already points to another commit/);
+  assert.equal(git('ls-remote', 'origin', ref), `${base}\t${ref}`);
+  assert.equal(ledger(f.root, f.id).read().delivery.remote, null);
+});
+
 test('PR args are argv-safe, dry-run avoids remote access, and runner is injectable', (t) => {
   const f = fixture(t); const packet = { branch: 'delivery-test', base: 'main', title: 'A delivery', body: 'Details', draft: true };
   assert.deepEqual(buildPrArgs(packet), ['pr', 'create', '--head', 'delivery-test', '--base', 'main', '--title', 'A delivery', '--body', 'Details', '--draft']);

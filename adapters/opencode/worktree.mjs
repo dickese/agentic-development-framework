@@ -56,9 +56,10 @@ export function resolveManagedWorktree(root, task, policy) {
   gate(!contains(repository, managedRoot) && !contains(managedRoot, repository), 'INVALID_RESERVATION',
     'Managed root and Task repository must be separate directories');
   run(repository, 'check-ref-format', `refs/heads/${policy.targetBranch}`);
+  run(repository, 'check-ref-format', `refs/heads/${policy.taskBranchPrefix}/${task.id}/attempt`);
   const baseCommit = exactBranch(repository, policy.targetBranch);
   gate(baseCommit, 'TARGET_MISSING', 'target branch must exist as an exact local ref');
-  return { repository, managedRoot, targetBranch: policy.targetBranch, baseCommit };
+  return { repository, managedRoot, targetBranch: policy.targetBranch, taskBranchPrefix: policy.taskBranchPrefix, baseCommit };
 }
 
 // Trusted Core/Orchestrator callers supply an approved immutable reservation. Provisioning does not dispatch execution.
