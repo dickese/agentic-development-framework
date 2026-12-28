@@ -53,7 +53,9 @@ export default {
       return readActions.includes(operation) || operation === 'edit' || !managedExecutor(sessionID);
     }
     await ctx.tool.hook('execute.before', ({ agent, sessionID, tool }) => {
-      requireGate(policyAllows(agent, sessionID, tool), 'POLICY_DENIED', `${agent}: ${tool}`);
+      // OpenCode checks each target of its edit, write, and patch tools with the edit permission.
+      const action = tool === 'write' || tool === 'patch' ? 'edit' : tool;
+      requireGate(policyAllows(agent, sessionID, action), 'POLICY_DENIED', `${agent}: ${tool}`);
     });
     await ctx.permission.hook('evaluate', (event) => {
       if (!policyAllows(event.agent, event.sessionID, event.action)) event.effect = 'deny';
