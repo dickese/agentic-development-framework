@@ -9,6 +9,7 @@ import { digest, ledger, readLocal, requireGate, taskPackage, withLock } from '.
 import { captureUi, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
 import { dependencyBaseline, snapshot, taskAuthorization } from './governance.mjs';
 import { planningSummary, taskPlan } from './planning.mjs';
+import { validateVerificationIntegrity } from './verification-integrity.mjs';
 
 const TASK_FILE = /^TASK-[0-9]+\.yaml$/;
 const LEDGER_FILE = /^TASK-[0-9]+\.json$/;
@@ -263,8 +264,22 @@ export async function runAttemptEngineering(root, { taskId, key, operation, chec
     const current = ledger(root, taskId).read();
     requireGate(current.current === key && current.status === 'review' && !current.attempts[key].review,
       'DISPATCH_CONFLICT', 'Attempt changed before engineering operation');
+    const integrityRecord = attempt.verificationIntegrity;
+    const validateIntegrity = (effectiveProfile) => integrityRecord && validateVerificationIntegrity({
+      task, profile: effectiveProfile, verificationBindings, approvedDefinition: integrityRecord.approvedDefinition,
+      worktree: attempt.workspace.directory, baseCommit: attempt.workspace.commit,
+      protectedSnapshot: integrityRecord.protectedSnapshot,
+    });
+    validateIntegrity(profile);
     const output = snapshot(root, task, attempt);
     const result = await ENGINEERING_OPS[operation]({ root, profile, profileRef, checkId, taskId });
+    // Raw provider logs may exist, but bind nothing to the Attempt until its contract still matches.
+    let finalIntegrity;
+    if (integrityRecord) {
+      requireGate(taskPackage(root, taskId).revision === revision, 'EVIDENCE_INCOMPLETE',
+        'Task changed during the engineering operation');
+      finalIntegrity = validateIntegrity(JSON.parse(readLocal(root, profileRef)));
+    }
     requireGate(result.source_commit === attempt.workspace.commit && snapshot(root, task, attempt).revision === output.revision,
       'EVIDENCE_INCOMPLETE', 'Engineering operation did not verify the reserved source and output');
     requireGate(/^[a-f0-9-]{36}$/.test(result.correlation_id), 'EVIDENCE_INCOMPLETE', 'Invalid operation correlation');
@@ -274,7 +289,9 @@ export async function runAttemptEngineering(root, { taskId, key, operation, chec
       path: file, hash: digest(readLocal(root, file)), passed: result.status === 'succeeded' && result.domain_ok === true,
       ...(attempt.plan_id ? { plan_id: attempt.plan_id,
         plan_stale: taskPlan(root, taskId)?.stale ?? [], drift_token: taskPlan(root, taskId)?.drift_token ?? null } : {}),
-      check: operation === 'check' ? checkId : Object.hasOwn(verificationBindings, operation) ? verificationBindings[operation] : operation };
+      check: operation === 'check' ? checkId : Object.hasOwn(verificationBindings, operation) ? verificationBindings[operation] : operation,
+      ...(finalIntegrity ? { verification_integrity: { definition_digest: finalIntegrity.definition_digest,
+        protected_digest: finalIntegrity.protected_digest } } : {}) };
     ledger(root, taskId).update((current) => {
       requireGate(current.current === key && current.status === 'review' && !current.attempts[key].review,
         'DISPATCH_CONFLICT', 'Attempt changed during engineering operation');

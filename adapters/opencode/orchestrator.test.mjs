@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { digest, ledger, taskPackage } from './artifacts.mjs';
+import { recordProtectedVerificationPaths, recordVerificationDefinition } from './verification-integrity.mjs';
 import { accept, prepare, reconcile } from './governance.mjs';
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost,
@@ -172,6 +173,48 @@ test('orchestrator context reconstruction is identical after simulated session l
   assert.equal(after.context_hash, before.context_hash);
   registerOrchestratorSession(f.root, { sessionID: 'ses_orch2', agent: 'framework-orchestrator', context_hash: after.context_hash });
   assert.equal(isRegisteredOrchestrator(f.root, 'ses_orch2'), true);
+});
+
+test('engineering integrity rejects profile/protected tampering and records trusted digests', async (t) => {
+  const f = fixture(t);
+  f.task.verification.required = ['probe'];
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  f.approve();
+  writeFileSync(path.join(f.directory, 'verification.test.js'), 'baseline\\n');
+  execFileSync('git', ['-C', f.directory, 'add', 'verification.test.js']);
+  execFileSync('git', ['-C', f.directory, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'protected baseline']);
+  const baseCommit = execFileSync('git', ['-C', f.directory, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const profileRef = 'cap.profile.json';
+  const profile = { checks: { probe: { command: process.execPath, args: ['-e', 'process.exit(0)'], timeout_ms: 30_000 } } };
+  writeFileSync(path.join(f.root, profileRef), JSON.stringify(profile));
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', directory: f.directory, parentID: 'ses_p', profiles: f.profiles,
+    engineeringProfile: profileRef });
+  f.store.update((r) => { r.attempts.one.workspace.commit = baseCommit; });
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  const approvedDefinition = recordVerificationDefinition(f.task, profile);
+  const protectedSnapshot = recordProtectedVerificationPaths(f.directory, baseCommit, ['verification.test.js']);
+  f.store.update((r) => { r.attempts.one.verificationIntegrity = { approvedDefinition, protectedSnapshot }; });
+  const input = { taskId: 'TASK-001', key: 'one', operation: 'check', checkId: 'probe', profileRef };
+  const evidenceDir = path.join(f.root, 'execution-history/opencode/TASK-001/operations');
+  const before = () => {
+    try { return readdirSync(evidenceDir).length; } catch { return 0; }
+  };
+  const evidenceBefore = before();
+  writeFileSync(path.join(f.root, profileRef), JSON.stringify({ ...profile,
+    checks: { probe: { ...profile.checks.probe, args: ['-e', 'process.exit(7)'] } } }));
+  await assert.rejects(runAttemptEngineering(f.root, input), /VERIFICATION_INTEGRITY/);
+  assert.equal(before(), evidenceBefore, 'tampered configured command must not create operation evidence');
+  writeFileSync(path.join(f.root, profileRef), JSON.stringify(profile));
+  writeFileSync(path.join(f.directory, 'verification.test.js'), 'tampered\\n');
+  await assert.rejects(runAttemptEngineering(f.root, input), /VERIFICATION_INTEGRITY.*verification\.test\.js/);
+  assert.equal(before(), evidenceBefore, 'tampered protected file must not create operation evidence');
+  writeFileSync(path.join(f.directory, 'verification.test.js'), 'baseline\\n');
+  const { binding, operation } = await runAttemptEngineering(f.root, input);
+  assert.equal(operation.status, 'succeeded');
+  assert.equal(operation.domain_ok, true);
+  assert.equal(binding.verification_integrity.definition_digest, approvedDefinition.digest);
+  assert.equal(binding.verification_integrity.protected_digest, protectedSnapshot.digest);
+  assert.equal(readdirSync(evidenceDir).filter((name) => name.endsWith('.json')).length, 1);
 });
 
 test('engineering runs bound to the current attempt with ledger provenance', async (t) => {
