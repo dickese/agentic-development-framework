@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { digest, ledger, readLocal, relativeFile, requireGate, taskPackage, withLock } from './artifacts.mjs';
+import { digest, dispatchLock, ledger, readLocal, relativeFile, requireGate, taskPackage } from './artifacts.mjs';
 import { attemptDeadline, selectProfile } from './allocation.mjs';
+import { awaitsPlanApproval, taskPlan } from './planning.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 10_000 }).trimEnd();
 const denyAll = { action: '*', resource: '*', effect: 'deny' };
@@ -58,30 +59,63 @@ export function snapshot(root, task, attempt, initial = false) {
   return { files, revision: digest(JSON.stringify([current.commit, files])) };
 }
 
+export function taskAuthorization(root, id, record) {
+  const plan = taskPlan(root, id);
+  const approval = plan ? (plan.grant.automatic ? plan.grant :
+    record.approval?.plan_id === plan.id ? record.approval : null) : record.approval;
+  const status = plan?.grant.automatic && record.status === 'draft' ? 'ready' : record.status;
+  return { approval, status, plan };
+}
+
+export function approveTask(root, id, directory, reference) {
+  requireGate(reference?.trim(), 'POLICY_DENIED', 'Supply the human approval reference');
+  return dispatchLock(root, () => ledger(root, id).update((record) => {
+    requireGate(['draft', 'ready', 'failed', 'cancelled'].includes(record.status), 'POLICY_DENIED', record.status);
+    const { task, revision } = taskPackage(root, id);
+    requireGate(['draft', 'ready'].includes(task.status), 'POLICY_DENIED', 'Use a draft or ready managed task');
+    const plan = taskPlan(root, id);
+    requireGate(!plan?.stale.length, 'PLAN_STALE', plan?.stale.join('; '));
+    requireGate(plan || record.approval?.revision === revision || !awaitsPlanApproval(root, id, revision),
+      'TASK_NOT_APPROVED', 'Approve the proposed plan first');
+    const target = workspace(root, task, directory);
+    requireGate(!plan || plan.grant.directory === target.directory, 'WORKSPACE_CONFLICT', 'Plan binds a different worktree');
+    record.approval = { revision, directory: target.directory, reference, at: new Date().toISOString(),
+      ...(plan ? { plan_id: plan.id } : {}) };
+    record.status = 'ready';
+    return record.approval;
+  }));
+}
+
+export function dependencyBaseline(root, task, directory) {
+  const baseline = [];
+  for (const dependency of (task.dependencies ?? []).filter(({ relation }) => relation === 'blocks')) {
+    const id = dependency.task_id;
+    const accepted = ledger(root, id).read().acceptance;
+    requireGate(accepted && accepted.taskRevision === taskPackage(root, id).revision && !taskPlan(root, id)?.stale.length,
+      'DEPENDENCY_BLOCKED', id);
+    requireGate((dependency.required_artifacts ?? []).every((name) => accepted.output.files.some(({ file, hash }) =>
+      `${task.repository}/${file}` === name && hash)), 'DEPENDENCY_BLOCKED', 'Missing required dependency output');
+    requireGate(accepted.workspace === directory, 'DEPENDENCY_BLOCKED', 'Dependency outputs must be in the same worktree');
+    baseline.push(...accepted.output.files.filter((entry) => !baseline.some(({ file }) => file === entry.file)));
+  }
+  return baseline;
+}
+
 export function prepare(root, { taskId, key, profiles, directory, parentID, engineeringProfile }) {
   requireGate(/^[a-zA-Z0-9-]{1,80}$/.test(key), 'INVALID_ATTEMPT', key);
   const store = ledger(root, taskId);
-  return withLock(path.join(root, 'execution-history', 'opencode', 'dispatch.lock'), () => store.update((record) => {
+  return dispatchLock(root, () => store.update((record) => {
     const existing = Object.hasOwn(record.attempts, key) && record.attempts[key];
     if (existing) return { attempt: existing, duplicate: true };
     const { task, revision, prompt, references } = taskPackage(root, taskId);
-    requireGate(record.approval?.revision === revision && ['ready', 'failed', 'cancelled'].includes(record.status),
+    const { approval, status, plan } = taskAuthorization(root, taskId, record);
+    requireGate(!plan?.stale.length, 'PLAN_STALE', plan?.stale.join('; '));
+    requireGate(approval?.revision === revision && ['ready', 'failed', 'cancelled'].includes(status),
       'TASK_NOT_APPROVED', taskId);
-    const blocking = (task.dependencies ?? []).filter(({ relation }) => relation === 'blocks');
-    const baseline = [];
-    for (const dependency of blocking) {
-      const accepted = ledger(root, dependency.task_id).read().acceptance;
-      requireGate(accepted && accepted.taskRevision === taskPackage(root, dependency.task_id).revision,
-        'DEPENDENCY_BLOCKED', dependency.task_id);
-      const required = dependency.required_artifacts ?? [];
-      requireGate(required.every((name) => accepted.output.files.some(({ file, hash }) =>
-        `${task.repository}/${file}` === name && hash)), 'DEPENDENCY_BLOCKED', 'Missing required dependency output');
-      requireGate(accepted.workspace === directory, 'DEPENDENCY_BLOCKED', 'Dependency outputs must be in the same worktree');
-      baseline.push(...accepted.output.files.filter((entry) => !baseline.some(({ file }) => file === entry.file)));
-    }
-    const { profile, allocation } = selectProfile(task, profiles);
     const target = workspace(root, task, directory);
-    requireGate(record.approval.directory === target.directory, 'WORKSPACE_CONFLICT', 'Unapproved worktree');
+    requireGate(approval.directory === target.directory, 'WORKSPACE_CONFLICT', 'Unapproved worktree');
+    const baseline = dependencyBaseline(root, task, target.directory);
+    const { profile, allocation } = selectProfile(task, profiles);
     for (const file of readdirSync(path.join(root, 'execution-history', 'opencode'))) {
       if (!/^TASK-[0-9]+\.json$/.test(file) || file === `${taskId}.json`) continue;
       const other = ledger(root, file.slice(0, -5)).read();
@@ -94,6 +128,7 @@ export function prepare(root, { taskId, key, profiles, directory, parentID, engi
       model: { requested: profile.model ?? null, variant: allocation.resolved_variant },
       ...(engineeringProfile ? { engineeringProfile } : {}),
       taskRevision: revision, context: references, workspace: target, baseline,
+      ...(plan ? { plan_id: plan.id } : {}),
       status: 'reserved', started_at: new Date().toISOString(),
     };
     snapshot(root, task, attempt, true);
@@ -125,12 +160,33 @@ export function reconcile(root, taskId, key, session) {
   });
 }
 
+export function approveAttemptDrift(root, taskId, token, reference) {
+  requireGate(reference?.trim(), 'POLICY_DENIED', 'Supply the human drift approval reference');
+  return dispatchLock(root, () => ledger(root, taskId).update((record) => {
+    const plan = taskPlan(root, taskId);
+    const attempt = record.attempts[record.current];
+    requireGate(record.status === 'review' && attempt?.result?.status === 'succeeded' &&
+      plan?.drift_token && plan.drift_token === token && attempt.plan_id === plan.id &&
+      attempt.taskRevision === taskPackage(root, taskId).revision,
+    'PLAN_STALE', 'Expected a successful attempt with unchanged Task scope and the current plan drift token');
+    const approval = { token, reference, reasons: plan.stale, at: new Date().toISOString() };
+    (attempt.drift_approvals ??= []).push(approval);
+    return approval;
+  }));
+}
+
 export function accept(root, taskId, packet) {
-  return ledger(root, taskId).update((record) => {
+  return dispatchLock(root, () => ledger(root, taskId).update((record) => {
     const { task, revision } = taskPackage(root, taskId);
     const attempt = record.attempts[record.current];
     requireGate(record.status === 'review' && attempt?.result?.status === 'succeeded' && attempt.taskRevision === revision,
       'EVIDENCE_INCOMPLETE', 'A current successful execution result is required');
+    const plan = taskPlan(root, taskId);
+    requireGate(attempt.plan_id === plan?.id, 'EVIDENCE_INCOMPLETE', 'Attempt plan binding changed');
+    if (plan?.stale.length) {
+      requireGate(attempt.drift_approvals?.at(-1)?.token === plan.drift_token, 'PLAN_STALE',
+        `Operator drift approval required (${plan.drift_token}): ${plan.stale.join('; ')}`);
+    }
     const output = snapshot(root, task, attempt);
     requireGate(packet.attemptId === attempt.id && packet.outputRevision === output.revision,
       'EVIDENCE_INCOMPLETE', 'Evidence must match current attempt and output');
@@ -157,10 +213,11 @@ export function accept(root, taskId, packet) {
     const review = evidence(packet.review, 'Independent review');
     requireGate(packet.approval?.trim(), 'EVIDENCE_INCOMPLETE', 'Human acceptance approval required');
     attempt.result.verification = { status: 'passed', evidence: [...new Set([...criteria, ...checks, review])] };
-    record.acceptance = { ...packet, output, taskRevision: revision, workspace: attempt.workspace.directory, at: new Date().toISOString() };
+    record.acceptance = { ...packet, output, taskRevision: revision, workspace: attempt.workspace.directory, at: new Date().toISOString(),
+      ...(plan ? { plan_id: plan.id, plan_drift_reasons: plan.stale } : {}) };
     record.status = 'done';
     return record.acceptance;
-  });
+  }));
 }
 
 export function executorPermissions(files) {

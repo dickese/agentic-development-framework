@@ -90,6 +90,8 @@ Framework Core hands execution to runtime-specific adapters through the [Runtime
 
 See the [OpenCode adapter setup and limitations](adapters/opencode/README.md).
 
+For local operation or adoption in another workspace, use the [OpenCode installation and synchronization guide](adapters/opencode/README.md#install-and-synchronize). Open OpenCode at the workspace containing the installed resources. The ordinary session controls a separate Orchestrator session; approval and acceptance remain operator actions. [Issue #9](https://github.com/dickese/agentic-development-framework/issues/9), including stage-independent external references, remains a prerequisite for artifact-first planning.
+
 ## Governance boundary
 
 The framework must not autonomously change approved scope, acceptance criteria, architecture decisions, or task decomposition. Any material change is proposed for human approval before execution continues.

@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
-import { executorPermissions, prepare, readActions, reconcile, reviewPermissions, snapshot } from './governance.mjs';
+import { dispatchLock, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
+import { dependencyBaseline, executorPermissions, prepare, readActions, reconcile, reviewPermissions, snapshot, taskAuthorization } from './governance.mjs';
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost, markOverdue,
   orchestrationSnapshot, orchestratorPrompt, orchestratorRegistry, overdueAttempts,
   registerOrchestratorSession, runAttemptEngineering } from './orchestrator.mjs';
+import { inspectPlanning, planStatus, proposePlan, taskPlan } from './planning.mjs';
 
 export default {
   id: 'framework.runtime',
@@ -20,7 +21,8 @@ export default {
     const orchestrator = config.orchestrator?.agent ?? 'framework-orchestrator';
     const reviewer = 'framework-reviewer';
     const managed = (agent) => agent === reviewer || agent === coordinator || agent === orchestrator;
-    const operations = new Set(['framework_dispatch', 'framework_status', 'framework_cancel', 'framework_review', 'framework_capabilities', 'framework_recover', 'framework_engineering']);
+    const operations = new Set(['framework_dispatch', 'framework_status', 'framework_cancel', 'framework_review', 'framework_capabilities', 'framework_recover', 'framework_engineering',
+      'framework_plan_inspect', 'framework_plan_propose', 'framework_plan_status']);
     const canCoordinate = (agent, sessionID) => agent === orchestrator && isRegisteredOrchestrator(root, sessionID) ||
       !config.orchestrator && agent === coordinator;
     const permitted = (agent, operation) => readActions.includes(operation) ||
@@ -100,16 +102,28 @@ export default {
 
     const string = { type: 'string', minLength: 1 };
     const identity = { taskId: string, key: string };
+    const object = (properties, required = Object.keys(properties)) =>
+      ({ type: 'object', properties, required, additionalProperties: false });
+    const array = (items) => ({ type: 'array', items });
+    const artifact = { kind: string, id: string, path: string };
+    const planningInput = {
+      entry: object({ ...artifact, reference: string }, ['kind']),
+      context: array(object(artifact)), repository_context: array(string),
+    };
     const recordAttempt = (taskId, key) => {
       const record = ledger(root, taskId).read();
       requireGate(Object.hasOwn(record.attempts, key), 'INVALID_ATTEMPT', key);
       return record.attempts[key];
     };
+    const withPlan = (taskId, attempt) => {
+      const plan = taskPlan(root, taskId);
+      return plan ? { ...attempt, plan_id: plan.id, plan_stale: plan.stale, drift_token: plan.drift_token } : attempt;
+    };
     async function status(taskId, key) {
       markOverdue(root);
       const attempt = recordAttempt(taskId, key);
       if (attempt.review) {
-        if (attempt.review.status !== 'pending') return attempt;
+        if (attempt.review.status !== 'pending') return withPlan(taskId, attempt);
         const response = await ctx.session.get({ sessionID: attempt.review.sessionID });
         const session = response.data ?? response;
         if (session.outcome && !(session.time?.busy > (session.time?.idle ?? 0))) {
@@ -119,14 +133,14 @@ export default {
             const current = record.attempts[key];
             current.review.status = session.outcome;
             current.review.messages = messages.map(({ id }) => id);
-            return current;
+            return withPlan(taskId, current);
           });
         }
-        return attempt;
+        return withPlan(taskId, attempt);
       }
       const response = await ctx.session.get({ sessionID: attempt.sessionID });
       const session = response.data ?? response;
-      return reconcile(root, taskId, key, session);
+      return withPlan(taskId, reconcile(root, taskId, key, session));
     }
 
     async function startOrchestratorSession(parentID) {
@@ -150,7 +164,7 @@ export default {
         await child({ ...attempt, directory: attempt.workspace.directory, agent: profile.agent, existing,
           model: profile.model ? { ...profile.model, ...(attempt.model?.variant ? { variant: attempt.model.variant } : {}) } : profile.model,
           permissions: executorPermissions(attempt.workspace.files),
-          prompt: `Execute only the approved task below. Write scope: ${attempt.workspace.files.join(', ')}. Allocation: ${attempt.allocation?.reason ?? profile.id}; model=${JSON.stringify(attempt.model?.requested ?? profile.model ?? 'agent-default')}; variant=${attempt.model?.variant ?? 'none-declared'}; deadline=${attempt.deadline_at}. Leave Git and verification to the coordinator. Report actual changed files and unresolved checks.\n\n${prompt}` });
+          prompt: `Execute only the approved task below. Write scope: ${attempt.workspace.files.join(', ')}. Allocation: ${attempt.allocation?.reason ?? profile.id}; model=${JSON.stringify(attempt.model?.requested ?? profile.model ?? 'agent-default')}; variant=${attempt.model?.variant ?? 'none-declared'}; deadline=${attempt.deadline_at}${attempt.plan_id ? `; plan=${attempt.plan_id}` : ''}. Leave Git and verification to the coordinator. Report actual changed files and unresolved checks.\n\n${prompt}` });
       } catch (error) {
         ledger(root, taskId).update((record) => {
           const current = record.attempts[key];
@@ -167,6 +181,15 @@ export default {
 
     await ctx.tool.transform((editor) => {
       register(editor, 'capabilities', 'Discover configured OpenCode executor profiles', {}, discover);
+      register(editor, 'plan_inspect', 'Inspect canonical input and observed references. request: {entry:{kind,id,path} or {kind:"external",reference}, context:[{kind,id,path}]}',
+        { request: object(planningInput, ['entry']) }, ({ request }) => inspectPlanning(root, request));
+      register(editor, 'plan_propose', 'Persist a proposal for operator review. request: inspect arguments plus basis, summary, findings:[{kind,detail}], changes:[{kind,id,path,body,reason}], tasks:[TASK IDs]. Unresolved conflict or ambiguity blocks approval.',
+        { request: object({ ...planningInput, basis: string, summary: string,
+          findings: array(object({ kind: string, detail: string })),
+          changes: array(object({ ...artifact, body: string, reason: string })), tasks: array(string),
+        }, ['entry', 'basis', 'summary']) }, ({ request }) => proposePlan(root, request));
+      register(editor, 'plan_status', 'Read a persisted plan, exact revisions and current drift',
+        { id: string }, ({ id }) => planStatus(root, id));
       register(editor, 'engineering', 'Run a managed engineering capability bound to the current attempt (check|start|wait-ready|capture-ui|stop); profile argv only, no free-form shell',
         { taskId: string, key: string, operation: string, checkId: { type: 'string' } },
         (input) => runAttemptEngineering(root, { ...input, profileRef: config.engineeringProfile,
@@ -197,7 +220,8 @@ export default {
         });
       register(editor, 'dispatch', 'Dispatch one approved framework task; reuse the same key for duplicate requests', identity,
         async ({ taskId, key }, context) => {
-          const directory = ledger(root, taskId).read().approval?.directory;
+          const record = ledger(root, taskId).read();
+          const directory = taskAuthorization(root, taskId, record).approval?.directory;
           const { attempt, profile, prompt, duplicate } = await prepare(root, {
             taskId, key, profiles: await discover(), directory, parentID: context.sessionID,
             engineeringProfile: config.engineeringProfile,
@@ -215,19 +239,23 @@ export default {
           requireGate(!previous.deadline_at || Date.parse(previous.deadline_at) > Date.now(),
             'INVALID_ATTEMPT', 'Attempt deadline expired; cancel and reconcile before retrying');
           const profiles = await discover();
-          const { task, revision, prompt } = taskPackage(root, taskId);
-          const required = task.execution.allocation.required_capabilities ?? [];
-          const profile = profiles.find(({ id, capabilities }) => id === previous.profile &&
-            required.every((item) => capabilities.includes(item)));
-          requireGate(profile, 'CAPABILITY_UNAVAILABLE', previous.profile);
-          const attempt = ledger(root, taskId).update((record) => {
+          const { attempt, profile, prompt } = dispatchLock(root, () => ledger(root, taskId).update((record) => {
             const current = record.attempts[key];
+            const { task, revision, prompt } = taskPackage(root, taskId);
+            const { approval, plan } = taskAuthorization(root, taskId, record);
+            requireGate(!plan?.stale.length, 'PLAN_STALE', plan?.stale.join('; '));
             requireGate(record.current === key && current.status === 'unknown' && current.taskRevision === revision &&
-              record.approval?.revision === revision, 'DISPATCH_CONFLICT', 'Attempt or approval changed');
+              approval?.revision === revision && current.plan_id === approval?.plan_id &&
+              current.workspace.directory === approval.directory, 'DISPATCH_CONFLICT', 'Attempt or approval changed');
+            const required = task.execution.allocation.required_capabilities ?? [];
+            const profile = profiles.find(({ id, capabilities }) => id === current.profile &&
+              required.every((item) => capabilities.includes(item)));
+            requireGate(profile, 'CAPABILITY_UNAVAILABLE', current.profile);
+            dependencyBaseline(root, task, current.workspace.directory);
             snapshot(root, task, current, true);
             current.status = 'reserved';
-            return current;
-          });
+            return { attempt: current, profile, prompt };
+          }));
           return runAttempt(taskId, key, attempt, profile, prompt, true);
         });
       register(editor, 'status', 'Reconcile an OpenCode attempt or review with framework history', identity,
@@ -262,7 +290,7 @@ export default {
               directory: attempt.workspace.directory, agent: reviewer, permissions: reviewPermissions,
               model: selection?.profile.model && { ...selection.profile.model,
                 ...(selection.allocation.resolved_variant ? { variant: selection.allocation.resolved_variant } : {}) },
-              prompt: `Review revision ${attempt.review.outputRevision}. Read these changed files: ${attempt.review.files.map(({ file }) => file).join(', ')}. Report findings and checks still owed; do not edit.\n\n${prompt}` });
+              prompt: `Review revision ${attempt.review.outputRevision}. Read these changed files: ${attempt.review.files.map(({ file }) => file).join(', ')}.${attempt.plan_id ? ` Plan ${attempt.plan_id} drift at review start: ${taskPlan(root, taskId)?.stale.length ? taskPlan(root, taskId).stale.join('; ') : 'none'}. Report any material drift; do not edit.` : ''} Report findings and checks still owed; do not edit.\n\n${prompt}` });
           }
           return attempt.review;
         });

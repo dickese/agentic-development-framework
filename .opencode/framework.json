@@ -1,0 +1,15 @@
+{
+  "orchestrator": {
+    "agent": "framework-orchestrator",
+    "model": { "providerID": "9router", "id": "agent-heavy" },
+    "variant": "medium"
+  },
+  "profiles": [
+    { "id": "agent-build", "agent": "agent-build", "model": { "providerID": "9router", "id": "agent-build" }, "roles": ["implementation"], "variants": ["low", "medium", "high"], "capabilities": ["tools.read", "tools.glob", "tools.grep", "tools.edit"] },
+    { "id": "agent-heavy", "agent": "agent-heavy", "model": { "providerID": "9router", "id": "agent-heavy" }, "roles": ["architecture", "coordination", "implementation", "investigation"], "variants": ["low", "medium", "high"], "capabilities": ["tools.read", "tools.glob", "tools.grep", "tools.edit"] },
+    { "id": "agent-review", "agent": "agent-review", "model": { "providerID": "9router", "id": "agent-review" }, "roles": ["review"], "variants": ["low", "medium", "high"], "capabilities": ["tools.read", "tools.glob", "tools.grep", "review"] },
+    { "id": "agent-fast", "agent": "agent-fast", "model": { "providerID": "9router", "id": "agent-fast" }, "roles": ["investigation"], "variants": ["low", "medium", "high"], "capabilities": ["tools.read", "tools.glob", "tools.grep"] },
+    { "id": "agent-vision", "agent": "agent-vision", "model": { "providerID": "9router", "id": "agent-vision" }, "roles": ["visual"], "variants": ["low", "medium", "high"], "capabilities": ["tools.read"] },
+    { "id": "agent-docs", "agent": "agent-docs", "model": { "providerID": "9router", "id": "agent-docs" }, "roles": ["docs"], "variants": ["low", "medium", "high"], "capabilities": ["tools.read", "tools.glob", "tools.grep"] }
+  ]
+}

@@ -7,7 +7,8 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { digest, ledger, readLocal, requireGate, taskPackage, withLock } from './artifacts.mjs';
 import { captureUi, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
-import { snapshot } from './governance.mjs';
+import { dependencyBaseline, snapshot, taskAuthorization } from './governance.mjs';
+import { planningSummary, taskPlan } from './planning.mjs';
 
 const TASK_FILE = /^TASK-[0-9]+\.yaml$/;
 const LEDGER_FILE = /^TASK-[0-9]+\.json$/;
@@ -24,25 +25,23 @@ export function listTaskIds(root) {
 
 function taskView(root, taskId) {
   const record = ledger(root, taskId).read();
-  let revision = null; let error = null; let blocking = [];
+  const { status, approval, plan } = taskAuthorization(root, taskId, record);
+  let revision = null; let error = null; let blocking = []; let depsAccepted = false;
   try {
     const pkg = taskPackage(root, taskId);
     revision = pkg.revision;
     blocking = (pkg.task.dependencies ?? []).filter(({ relation }) => relation === 'blocks')
       .map(({ task_id }) => task_id);
+    dependencyBaseline(root, pkg.task, approval?.directory);
+    depsAccepted = true;
   } catch (e) { error = e.message; }
-  const depsAccepted = blocking.every((dep) => {
-    try {
-      const accepted = ledger(root, dep).read().acceptance;
-      return accepted && accepted.taskRevision === taskPackage(root, dep).revision;
-    } catch { return false; }
-  });
-  const approved = record.approval?.revision === revision && revision !== null;
+  const approved = approval?.revision === revision && revision !== null && !plan?.stale.length;
   const current = record.current ? record.attempts[record.current] : null;
   return {
-    task_id: taskId, ledger_status: record.status, task_revision: revision,
+    task_id: taskId, ledger_status: record.status, task_revision: revision, effective_status: status,
+    ...(plan ? { plan_id: plan.id, plan_stale: plan.stale } : {}),
     approval_current: approved, blocking_dependencies: blocking, dependencies_accepted: depsAccepted,
-    dispatchable: approved && depsAccepted && ['ready', 'failed', 'cancelled'].includes(record.status) && !error,
+    dispatchable: approved && depsAccepted && ['ready', 'failed', 'cancelled'].includes(status) && !error,
     current_attempt: current ? {
       key: current.key, id: current.id, profile: current.profile, status: current.status,
       allocation: current.allocation ?? null, deadline_at: current.deadline_at ?? null,
@@ -179,10 +178,12 @@ export function buildOrchestratorContext(root) {
   const selected = [...snapshot.tasks.filter((task) => task.dispatchable || ['in_progress', 'review'].includes(task.ledger_status)),
     ...snapshot.tasks.filter((task) => !task.dispatchable && !['in_progress', 'review'].includes(task.ledger_status))].slice(0, 24);
   const overdue = overdueAttempts(root);
+  const plans = planningSummary(root);
   const body = {
     tasks: selected.map((t) => ({
       task_id: t.task_id, ledger_status: t.ledger_status, task_revision: t.task_revision,
       approval_current: t.approval_current, dispatchable: t.dispatchable,
+      ...(t.plan_id ? { plan_id: t.plan_id, plan_stale: t.plan_stale } : {}),
       blocking_dependencies: t.blocking_dependencies, dependencies_accepted: t.dependencies_accepted,
       current_attempt: t.current_attempt ? {
         key: t.current_attempt.key, profile: t.current_attempt.profile,
@@ -194,6 +195,7 @@ export function buildOrchestratorContext(root) {
     overdue: overdue.slice(0, 24),
     omitted_tasks: snapshot.tasks.length - selected.length,
     omitted_overdue: Math.max(0, overdue.length - 24),
+    ...(plans.length ? { plans } : {}),
   };
   return { context: body, context_hash: digest(JSON.stringify(body)), snapshot };
 }
@@ -226,8 +228,10 @@ export async function runAttemptEngineering(root, { taskId, key, operation, chec
   requireGate(record.status === 'review' && attempt.status === 'succeeded' && !attempt.review,
     'INVALID_ATTEMPT', 'Engineering requires a completed executor and must precede independent review');
   const { task, revision } = taskPackage(root, taskId);
-  requireGate(revision === attempt.taskRevision && revision === record.approval?.revision,
+  const { approval, plan } = taskAuthorization(root, taskId, record);
+  requireGate(revision === attempt.taskRevision && revision === approval?.revision,
     'TASK_NOT_APPROVED', 'Task or approval changed');
+  requireGate(!plan || attempt.plan_id === plan.id, 'INVALID_ATTEMPT', 'Attempt plan binding changed');
   const profile = {
     ...JSON.parse(readLocal(root, profileRef)),
     task_id: taskId,
@@ -256,6 +260,8 @@ export async function runAttemptEngineering(root, { taskId, key, operation, chec
     const binding = { task_id: taskId, task_revision: attempt.taskRevision, attempt_id: attempt.id,
       workspace: attempt.workspace.directory, source_commit: result.source_commit, output_revision: output.revision,
       path: file, hash: digest(readLocal(root, file)), passed: result.status === 'succeeded' && result.domain_ok === true,
+      ...(attempt.plan_id ? { plan_id: attempt.plan_id,
+        plan_stale: taskPlan(root, taskId)?.stale ?? [], drift_token: taskPlan(root, taskId)?.drift_token ?? null } : {}),
       check: operation === 'check' ? checkId : Object.hasOwn(verificationBindings, operation) ? verificationBindings[operation] : operation };
     ledger(root, taskId).update((current) => {
       requireGate(current.current === key && current.status === 'review' && !current.attempts[key].review,

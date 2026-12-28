@@ -45,6 +45,8 @@ A retry creates a new Attempt. Runtime completion is an observation, not Task ac
 
 Core and Orchestrator may initially be modules in one process with typed interfaces. Separate services, agent-facing tools between them, or a particular persistence technology are not required.
 
+On the Issue #7 implementation branch, these responsibilities are co-located in the OpenCode adapter package. Task intent and acceptance rules remain Core concerns, while the Orchestrator builds the readiness snapshot, allocates and reconciles Attempts, and coordinates retry and recovery. The adapter maps those operations to OpenCode sessions, agents, models, and tools. [ADR-001](adr-001-operational-orchestrator.md) records the narrower implementation decision; artifact-first planning and stage-independent external references remain [Issue #9](https://github.com/dickese/agentic-development-framework/issues/9).
+
 ## 3. Engineering Capability Architecture
 
 ### 3.1 Definition

@@ -31,6 +31,10 @@ Recommended relationship:
 
 The issue is an external tracking reference, not an additional mandatory artifact in the canonical chain.
 
+## GitHub as an external reference provider
+
+Issues can additionally be observed as stage-independent external references (see [Artifact-first Planning](artifact-first-planning.md)) with `provider: "github.com"`, `resource_type: "issue"`, `source` = repository node ID, and `external_id` = issue node ID. The operator reads an issue read-only (`operator.mjs reference-github <owner/repo> <issue-number>`, pinned `gh api` GETs) and stores the observation (`reference-observe`); `reference-link` then attaches typed `source`/`context`/`evidence` links to canonical artifacts. An observed reference is revision-tracked (snapshot revision, monotonic retrieval, origin rules) only after it is explicitly observed and linked; the existing `feature.tracking.github` metadata and issue trailers on commits/PRs remain valid bookkeeping but are not automatically observed or revision-tracked. An observed issue never becomes an authoritative Requirement; conflicts between the observed text and an approved artifact follow the drift handling below.
+
 ## Issue intake and classification
 
 When an issue is selected as work input:

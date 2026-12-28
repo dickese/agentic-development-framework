@@ -23,7 +23,7 @@ feature:
       status: draft
   tasks:
     - id: TASK-001
-      path: .framework/tasks/TASK-001.yaml
+      path: tasks/TASK-001.yaml
   tracking:
     github:
       repository: owner/repository
