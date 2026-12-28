@@ -18,22 +18,18 @@ function canonical(relative, dependencyId) {
 }
 
 function resolvedCommit(repo, revision, label) {
-  if (typeof revision !== 'string' || !/^[0-9a-f]{40,64}$/.test(revision)) throw new Error(`${label} must be a full object ID`);
+  if (typeof revision !== 'string' || !fullObjectId.test(revision)) throw new Error(`${label} must be a full object ID`);
   const resolved = git(repo, ['rev-parse', '--verify', `${revision}^{commit}`]).trim();
   if (resolved !== revision) throw new Error(`${label} does not resolve to itself`);
   return resolved;
 }
 
-function samePath(left, right) {
-  if (process.platform === 'win32') return path.resolve(left).replaceAll('/', '\\').toLowerCase() === path.resolve(right).replaceAll('/', '\\').toLowerCase();
-  const relative = path.relative(left, right);
-  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
-}
+const fullObjectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 function rootOf(workspace) {
   const reported = git(workspace, ['rev-parse', '--show-toplevel']).trim();
   const expected = realpathSync.native(workspace);
   const actual = realpathSync.native(reported);
-  if (path.relative(expected, actual) !== '' && path.relative(actual, expected) !== '') throw new Error(`supplied workspace is not the exact Git worktree root: expected=${expected}, actual=${actual}`);
+  if (path.relative(expected, actual) !== '') throw new Error(`supplied workspace is not the exact Git worktree root: expected=${expected}, actual=${actual}`);
   return actual;
 }
 function commonOf(workspace) {
@@ -68,12 +64,13 @@ export function validateDependencyIntegration({ dependencyId, upstreamWorkspace,
   try {
     rootOf(upstreamWorkspace); rootOf(dependentWorkspace);
     const repositoryIdentity = commonOf(repo);
-    if (commonOf(upstreamWorkspace) !== repositoryIdentity || commonOf(dependentWorkspace) !== repositoryIdentity) {
+    if (path.relative(repositoryIdentity, commonOf(upstreamWorkspace)) !== '' ||
+        path.relative(repositoryIdentity, commonOf(dependentWorkspace)) !== '') {
       fail(dependencyId, '<repository>', 'repository, upstream, and dependent worktrees do not share the same Git common directory');
     }
     commit = resolvedCommit(repo, delivery.commit, 'delivery.commit');
     base = resolvedCommit(dependentWorkspace, dependentBase, 'dependentBase');
-    if (typeof delivery.tree !== 'string' || !/^[0-9a-f]{40,64}$/.test(delivery.tree)) fail(dependencyId, '<delivery>', 'delivery.tree must be a full object ID');
+    if (typeof delivery.tree !== 'string' || !fullObjectId.test(delivery.tree)) fail(dependencyId, '<delivery>', 'delivery.tree must be a full object ID');
     actualTree = git(repo, ['rev-parse', `${commit}^{tree}`]).trim();
   } catch (error) {
     if (error.message.startsWith('DEPENDENCY_INTEGRATION:')) throw error;
@@ -90,7 +87,7 @@ export function validateDependencyIntegration({ dependencyId, upstreamWorkspace,
       if (delivered || actual) fail(dependencyId, relative, 'accepted deletion is present at delivered commit or dependent base');
       continue;
     }
-    if (!expected || expected.type !== 'blob' || !['100644', '100755'].includes(expected.mode) || !/^[0-9a-f]{40,64}$/.test(expected.object ?? '')) {
+    if (!expected || expected.type !== 'blob' || !['100644', '100755'].includes(expected.mode) || !fullObjectId.test(expected.object ?? '')) {
       fail(dependencyId, relative, 'accepted output lacks certified regular-file tree identity; historic delivery is insufficient');
     }
     const delivered = entry(repo, commit, relative);

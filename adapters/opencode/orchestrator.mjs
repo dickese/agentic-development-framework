@@ -10,6 +10,7 @@ import { captureUi, runCheck, startApp, stopApp, waitReady } from './engineering
 import { dependencyBaseline, snapshot, taskAuthorization } from './governance.mjs';
 import { planningSummary, taskPlan } from './planning.mjs';
 import { validateVerificationIntegrity } from './verification-integrity.mjs';
+import { resolveManagedWorktree } from './worktree.mjs';
 
 const TASK_FILE = /^TASK-[0-9]+\.yaml$/;
 const LEDGER_FILE = /^TASK-[0-9]+\.json$/;
@@ -27,24 +28,28 @@ export function listTaskIds(root) {
 function taskView(root, taskId) {
   const record = ledger(root, taskId).read();
   const { status, approval, plan } = taskAuthorization(root, taskId, record);
+  const current = record.current ? record.attempts[record.current] : null;
   let revision = null; let error = null; let blocking = []; let depsAccepted = false;
   try {
     const pkg = taskPackage(root, taskId);
     revision = pkg.revision;
     blocking = (pkg.task.dependencies ?? []).filter(({ relation }) => relation === 'blocks')
       .map(({ task_id }) => task_id);
-    dependencyBaseline(root, pkg.task, approval?.directory);
+    const managed = approval?.worktree ? record.provisioning?.spec ??
+      (['in_progress', 'review', 'done'].includes(status) ? current?.managedWorktree : null) ??
+      resolveManagedWorktree(root, pkg.task, approval.worktree) : null;
+    dependencyBaseline(root, pkg.task, approval?.directory, managed);
     depsAccepted = true;
   } catch (e) { error = e.message; }
   const approved = approval?.revision === revision && revision !== null && !plan?.stale.length;
-  const current = record.current ? record.attempts[record.current] : null;
   const activeAttempt = current && ['reserved', 'running', 'unknown'].includes(current.status);
-  const legacyDispatchable = approved && depsAccepted && ['ready', 'failed', 'cancelled'].includes(status) && !error;
+  const legacyDispatchable = approved && depsAccepted && ['ready', 'failed', 'cancelled'].includes(status) && !error && !record.provisioning;
   let next_action = 'blocked';
   if (status === 'done') next_action = 'complete';
   else if (status === 'review') {
     next_action = !approved ? 'review-stale-or-unapproved' : !depsAccepted || error ? 'review-blocked' : 'verify-review';
-  } else if (activeAttempt) next_action = current.status === 'unknown' ? 'reconcile-unknown' : 'wait-for-attempt';
+  } else if (record.provisioning) next_action = 'reconcile-worktree';
+  else if (activeAttempt) next_action = current.status === 'unknown' ? 'reconcile-unknown' : 'wait-for-attempt';
   else if (approved && depsAccepted && !error && status === 'ready') next_action = 'dispatch';
   else if (['failed', 'cancelled'].includes(status)) next_action = 'awaiting-disposition';
   return {
@@ -52,6 +57,7 @@ function taskView(root, taskId) {
     ...(plan ? { plan_id: plan.id, plan_stale: plan.stale } : {}),
     approval_current: approved, blocking_dependencies: blocking, dependencies_accepted: depsAccepted,
     dispatchable: legacyDispatchable, next_action,
+    ...(record.provisioning ? { provisioning_key: record.provisioning.key } : {}),
     current_attempt: current ? {
       key: current.key, id: current.id, profile: current.profile, status: current.status,
       allocation: current.allocation ?? null, deadline_at: current.deadline_at ?? null,
@@ -213,8 +219,21 @@ export function buildOrchestratorContext(root) {
   return { context: body, context_hash: digest(JSON.stringify(body)), snapshot };
 }
 
+export function selectAdvanceAction(root, planId) {
+  const snapshot = orchestrationSnapshot(root);
+  const tasks = snapshot.tasks.filter((task) => planId === undefined || task.plan_id === planId);
+  const active = tasks.find((task) => ['wait-for-attempt', 'reconcile-unknown', 'verify-review'].includes(task.next_action));
+  if (active) return { taskId: active.task_id, key: active.current_attempt?.key, action: active.next_action };
+  const ready = tasks.find((task) => task.next_action === 'dispatch');
+  if (!ready) return { action: 'yield', reason: tasks.some((task) => task.next_action === 'awaiting-disposition')
+    ? 'repair disposition required; failed attempts are never retried automatically' : 'no authorized automatic action' };
+  const revisionKey = digest(`${ready.task_id}:${ready.task_revision}`).slice(0, 16);
+  const key = ledger(root, ready.task_id).read().repair?.key ?? `advance-${revisionKey}`;
+  return { taskId: ready.task_id, key, action: 'dispatch' };
+}
+
 export const orchestratorPrompt = ({ context_hash, context }) =>
-  `You are the dedicated Framework Orchestrator session. Your authoritative state is the persisted framework ledger, rebuilt below from disk (context_hash=${context_hash}); this chat is not state. On initialization, summarize readiness and await an explicit task instruction before dispatching or running any operations. Coordinate only approved, dependency-ready tasks. Runtime success is never Task acceptance; only the Core acceptance gate (operator) closes a task.\n\nPersisted state:\n${JSON.stringify(context, null, 2)}`;
+  `You are the dedicated Framework Orchestrator session. Your authoritative state is the persisted framework ledger, rebuilt below from disk (context_hash=${context_hash}); this chat is not state. On initialization/recovery, summarize readiness and await an explicit operator execution request; then use framework_advance for one bounded persisted transition at a time. Never dispatch or run operations on startup/inspection, and never synthesize human acceptance. Coordinate only approved, dependency-ready tasks. Runtime success is never Task acceptance; only the Core acceptance gate (operator) closes a task.\n\nPersisted state:\n${JSON.stringify(context, null, 2)}`;
 
 // --- Managed Engineering Capability invocation inside an Attempt ---
 

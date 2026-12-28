@@ -1,10 +1,11 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { digest, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
-import { accept, approveAttemptDrift, approveTask, completionReport, deliverCommit, deliverPr, deliverPush, snapshot, taskAuthorization, workspace } from './governance.mjs';
+import { accept, approveAttemptDrift, approveTask, authorizeRepair, completionReport, deliverCommit, deliverPr, deliverPush, snapshot, taskAuthorization, workspace } from './governance.mjs';
 import { DEFAULT_PROFILE_REF, captureUi, loadProfile, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
 import { approvePlan, dismissPlan, inspectPlanning, linkReference, observeReference, planStatus, proposePlan } from './planning.mjs';
 import { readGithubIssue } from './github-reference.mjs';
+import { resolveManagedWorktree } from './worktree.mjs';
 
 // Operator-only entry point. The managed profiles have no shell or write access to the ledger.
 const DEFAULT_PLANNING_APPROVAL = 'per-task';
@@ -52,6 +53,14 @@ try {
       requireGate(taskId && argument, 'USAGE', 'approve TASK-ID <worktree> <approval-reference>');
       requireGate(note?.trim(), 'POLICY_DENIED', 'Supply the human approval reference');
       result = approveTask(root, taskId, realpathSync(path.resolve(argument)), note);
+      break;
+    case 'approve-managed':
+      requireGate(taskId && argument?.trim() && !note, 'USAGE', 'approve-managed TASK-ID <approval-reference>');
+      result = approveTask(root, taskId, undefined, argument);
+      break;
+    case 'authorize-repair':
+      requireGate(taskId && argument && !note, 'USAGE', 'authorize-repair TASK-ID <packet-path>');
+      result = authorizeRepair(root, taskId, readJson(root, argument));
       break;
     case 'approve-drift':
       requireGate(taskId && argument, 'USAGE', 'approve-drift TASK-ID <drift-token> <approval-reference>');
@@ -127,6 +136,19 @@ try {
         reference: note,
         mode,
         directoryFor: (task) => workspace(root, task, realpathSync(path.resolve(argument))).directory,
+      });
+      break;
+    }
+    case 'plan-approve-managed': {
+      requireGate(taskId && argument && note?.trim(), 'USAGE', 'plan-approve-managed <plan-id> <policy-json-path> <approval-reference>');
+      const policy = readJson(root, argument);
+      result = approvePlan(root, taskId, {
+        reference: note,
+        mode: planningApproval(root),
+        managedWorktreeFor: (task) => {
+          resolveManagedWorktree(root, task, { ...policy, kind: 'managed', repository: task.repository });
+          return policy;
+        },
       });
       break;
     }

@@ -10,7 +10,7 @@ import { accept, prepare, reconcile } from './governance.mjs';
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost,
   markOverdue, nextRetryKey, orchestrationSnapshot, overdueAttempts,
-  registerOrchestratorSession, runAttemptEngineering } from './orchestrator.mjs';
+  registerOrchestratorSession, runAttemptEngineering, selectAdvanceAction } from './orchestrator.mjs';
 
 const PROFILES = [
   { id: 'agent-build', agent: 'agent-build', model: { providerID: '9router', id: 'agent-build' }, roles: ['implementation'], capabilities: ['test', 'tools.edit'] },
@@ -138,6 +138,20 @@ test('snapshot derives managed next actions from persisted dependency and attemp
   assert.equal(rebuilt.context.tasks[0].next_action, 'verify-review');
   assert.equal(rebuilt.snapshot.tasks[0].dispatchable, false);
   assert.deepEqual(rebuilt.snapshot.automatic_ready, []);
+});
+
+test('advance selector persists deterministic dispatch key across rediscovery and restart', (t) => {
+  const f = fixture(t);
+  f.approve();
+  const first = selectAdvanceAction(f.root);
+  assert.equal(first.action, 'dispatch');
+  assert.deepEqual(selectAdvanceAction(f.root), first);
+  const { attempt } = prepare(f.root, { taskId: first.taskId, key: first.key, directory: f.directory, parentID: 'ses_p', profiles: f.profiles });
+  f.store.update((r) => { r.attempts[first.key].status = 'running'; r.status = 'in_progress'; });
+  // A fresh selection after the dispatch boundary follows the persisted attempt, not a new key.
+  const resumed = selectAdvanceAction(f.root);
+  assert.equal(resumed.key, attempt.key);
+  assert.equal(resumed.action, 'wait-for-attempt');
 });
 
 test('review hints require current approval and failures preserve legacy manual readiness', (t) => {

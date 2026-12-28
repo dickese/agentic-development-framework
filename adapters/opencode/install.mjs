@@ -14,7 +14,7 @@ const MANIFEST = '.opencode/framework-install.json';
 const BASELINE_RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs'];
 const SCHEMAS = ['specifications/schemas/task.schema.json', 'specifications/schemas/feature.schema.json',
   'specifications/schemas/implementation-spec.schema.json', 'specifications/schemas/external-reference.schema.json'];
-const RUNTIME = [...BASELINE_RUNTIME, 'planning.mjs', 'github-reference.mjs'];
+const RUNTIME = [...BASELINE_RUNTIME, 'planning.mjs', 'github-reference.mjs', 'worktree.mjs', 'verification-integrity.mjs', 'dependency-integration.mjs'];
 const PACKAGE = ['package.json', 'package-lock.json'];
 const AGENTS = ['framework-coordinator.md', 'framework-orchestrator.md', 'framework-reviewer.md'];
 const ALWAYS = ['framework-operating-contract', 'skill-selection', 'context-engineering', 'minimal-implementation'];

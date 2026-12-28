@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync, lstatSync, realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { withLock, requireGate } from './artifacts.mjs';
+import { relativeFile, withLock, requireGate } from './artifacts.mjs';
 
 const run = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gate = (condition, code, reason) => requireGate(condition, code, reason);
@@ -39,6 +39,26 @@ function samePath(a, b) {
   const canonical = (value) => { try { return realpathSync.native(value); } catch { return path.resolve(value); } };
   const left = canonical(a); const right = canonical(b);
   return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
+export function resolveManagedWorktree(root, task, policy) {
+  gate(policy?.kind === 'managed' && policy.repository === task.repository &&
+    task.execution.workspace?.isolation === 'git-worktree', 'INVALID_RESERVATION', 'Invalid managed worktree policy');
+  const repository = realpathSync.native(relativeFile(root, task.repository));
+  gate(samePath(run(repository, 'rev-parse', '--show-toplevel'), repository),
+    'INVALID_RESERVATION', 'Task repository must be an exact Git worktree root');
+  const managedRoot = relativeFile(root, policy.managedRoot);
+  noSymlinkAncestors(managedRoot, false);
+  const contains = (parent, child) => {
+    const relative = path.relative(parent, child);
+    return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  };
+  gate(!contains(repository, managedRoot) && !contains(managedRoot, repository), 'INVALID_RESERVATION',
+    'Managed root and Task repository must be separate directories');
+  run(repository, 'check-ref-format', `refs/heads/${policy.targetBranch}`);
+  const baseCommit = exactBranch(repository, policy.targetBranch);
+  gate(baseCommit, 'TARGET_MISSING', 'target branch must exist as an exact local ref');
+  return { repository, managedRoot, targetBranch: policy.targetBranch, baseCommit };
 }
 
 // Trusted Core/Orchestrator callers supply an approved immutable reservation. Provisioning does not dispatch execution.

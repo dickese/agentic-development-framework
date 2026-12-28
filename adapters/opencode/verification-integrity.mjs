@@ -75,21 +75,25 @@ function assertNoSymlinks(worktree, relative) {
   let current = worktree;
   for (const part of relative.split('/')) {
     current = path.join(current, part);
-    if (existsSync(current) && lstatSync(current).isSymbolicLink()) fail(`protected path traverses a symlink: ${relative}`);
+    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) fail(`protected path traverses a symlink: ${relative}`);
   }
 }
 
 function treeEntry(worktree, baseCommit, relative) {
   const output = git(worktree, ['ls-tree', '-z', baseCommit, '--', `:(literal)${relative}`]);
   if (!output) return null;
-  const match = /^(\d+) (blob|commit) ([0-9a-f]+)\t(.+)$/.exec(output.split('\0')[0]);
-  return match?.[4] === relative ? { mode: match[1], type: match[2], object: match[3] } : null;
+  const match = /^(\d+) (blob|commit|tree) ([0-9a-f]+)\t(.+)\0$/.exec(output);
+  if (match?.[4] !== relative) fail(`unexpected Git tree entry for protected path: ${relative}`);
+  return { mode: match[1], type: match[2], object: match[3] };
 }
 
 function attrs(worktree, relative) {
-  const output = git(worktree, ['check-attr', '-z', 'text', 'eol', 'filter', '--', `:(literal)${relative}`]).split('\0');
+  const output = exec(worktree, ['check-attr', '-z', 'text', 'eol', 'filter', 'ident', 'working-tree-encoding', '--', relative]).split('\0');
   const values = {};
-  for (let index = 1; index + 2 < output.length; index += 3) values[output[index]] = output[index + 1];
+  for (let index = 0; index + 2 < output.length; index += 3) {
+    if (output[index] !== relative) fail(`unexpected Git attributes path: ${relative}`);
+    values[output[index + 1]] = output[index + 2];
+  }
   if (values.filter && !['unspecified', 'set', 'unset'].includes(values.filter)) fail(`custom clean filter is not permitted for protected path: ${relative}`);
   return values;
 }
@@ -104,7 +108,7 @@ function conversionConfig(worktree) {
 export function recordProtectedVerificationPaths(worktree, baseCommit, paths) {
   const resolved = git(worktree, ['rev-parse', '--verify', `${baseCommit}^{commit}`]);
   if (resolved !== baseCommit) fail('baseCommit must be a full, resolved immutable commit SHA');
-  const files = {};
+  const files = Object.create(null);
   for (const raw of [...new Set(paths)].sort()) {
     const relative = canonicalPath(raw);
     const entry = treeEntry(worktree, baseCommit, relative);

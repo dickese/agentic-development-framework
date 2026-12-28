@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +31,43 @@ test('commit creates a commit and refuses a second empty delivery', (t) => {
   const f = fixture(t);
   const result = deliverCommit(f.root, f.id, { message: 'deliver change', paths: ['change.txt'] });
   assert.match(result.commit, /^[0-9a-f]{40}$/); assert.equal(result.branch, 'delivery-test'); assert.deepEqual(result.files, ['change.txt']);
+  const certification = ledger(f.root, f.id).read().delivery;
+  assert.match(certification.tree, /^[0-9a-f]{40}$/); assert.equal(certification.outputRevision, ledger(f.root, f.id).read().acceptance.output.revision);
+  assert.equal(certification.accepted['change.txt'].type, 'blob'); assert.equal(certification.accepted['change.txt'].mode, '100644');
   assert.equal(readFileSync(path.join(f.worktree, 'change.txt'), 'utf8'), 'delivered\n');
-  assert.throws(() => deliverCommit(f.root, f.id, { message: 'again' }), /no changes/i);
+  assert.equal(deliverCommit(f.root, f.id, { message: 'again' }).commit, result.commit);
+  writeFileSync(path.join(f.worktree, 'extra.txt'), 'not accepted');
+  assert.throws(() => deliverCommit(f.root, f.id, { message: 'again' }), /safe verified state/i);
+});
+
+test('unexpected initial HEAD is refused before delivery', (t) => {
+  const f = fixture(t);
+  execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-m', 'unexpected'], { cwd: f.worktree });
+  assert.throws(() => deliverCommit(f.root, f.id, { message: 'refuse' }), /HEAD must exactly match/i);
+});
+
+test('delivery certifies multiple exact paths, a deletion, and Git text normalization', (t) => {
+  const f = fixture(t);
+  const git = (...args) => execFileSync('git', args, { cwd: f.worktree, encoding: 'utf8' }).trim();
+  writeFileSync(path.join(f.worktree, '.gitattributes'), '*.txt text eol=crlf\n');
+  writeFileSync(path.join(f.worktree, 'retired.txt'), 'previous\n');
+  git('add', '.gitattributes', 'retired.txt');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'tracked base');
+  writeFileSync(path.join(f.worktree, 'change.txt'), 'delivered\r\n');
+  writeFileSync(path.join(f.worktree, 'second.txt'), 'other\r\n');
+  unlinkSync(path.join(f.worktree, 'retired.txt'));
+  const base = git('rev-parse', 'HEAD');
+  const files = [{ file: 'change.txt', hash: digest('delivered\r\n') }, { file: 'retired.txt', hash: null },
+    { file: 'second.txt', hash: digest('other\r\n') }];
+  const store = ledger(f.root, f.id);
+  store.update((record) => {
+    record.attempts.one.workspace.commit = base;
+    record.acceptance.output = { files, revision: digest(JSON.stringify([base, files])) };
+  });
+  const result = deliverCommit(f.root, f.id, { message: 'deliver exact set' });
+  assert.deepEqual(result.files, files.map(({ file }) => file));
+  assert.equal(git('cat-file', '-p', `${result.commit}:second.txt`), 'other');
+  assert.deepEqual(store.read().delivery.accepted['retired.txt'], { type: 'absent' });
 });
 
 test('push enforces safe branch and a clean tree, then publishes to bare remote', (t) => {
@@ -44,15 +79,46 @@ test('push enforces safe branch and a clean tree, then publishes to bare remote'
   assert.throws(() => deliverPush(f.root, f.id, { branch: 'delivery-test' }), /clean/i);
 });
 
+test('a recorded push destination cannot be changed by a later caller', (t) => {
+  const f = fixture(t); deliverCommit(f.root, f.id, { message: 'bind destination' });
+  deliverPush(f.root, f.id, { branch: 'delivery-test' });
+  assert.throws(() => deliverPush(f.root, f.id, { branch: 'other-branch' }), /already bound/i);
+});
+
 test('PR args are argv-safe, dry-run avoids remote access, and runner is injectable', (t) => {
   const f = fixture(t); const packet = { branch: 'delivery-test', base: 'main', title: 'A delivery', body: 'Details', draft: true };
   assert.deepEqual(buildPrArgs(packet), ['pr', 'create', '--head', 'delivery-test', '--base', 'main', '--title', 'A delivery', '--body', 'Details', '--draft']);
   deliverCommit(f.root, f.id, { message: 'publish PR branch' });
   assert.deepEqual(deliverPr(f.root, f.id, packet, { dryRun: true }).args, buildPrArgs(packet));
-  deliverPush(f.root, f.id, { branch: 'delivery-test' });
-  const seen = []; const result = deliverPr(f.root, f.id, packet, { runner: (args) => { seen.push(args); return 'https://example.invalid/pr/1'; } });
-  assert.equal(result.url, 'https://example.invalid/pr/1'); assert.deepEqual(seen[0], buildPrArgs(packet));
+  const { commit } = deliverPush(f.root, f.id, { branch: 'delivery-test' });
+  const seen = [];
+  const result = deliverPr(f.root, f.id, packet, {
+    findExisting: () => seen.length ? [{ number: 1, url: 'https://github.com/fixture/repository/pull/1',
+      headRefName: packet.branch, baseRefName: packet.base, headRepositoryNameWithOwner: 'fixture/repository',
+      headRefOid: commit, state: 'OPEN' }] : [],
+    runner: (args) => { seen.push(args); return 'https://github.com/fixture/repository/pull/1'; }, repo: 'fixture/repository',
+  });
+  assert.equal(result.url, 'https://github.com/fixture/repository/pull/1'); assert.deepEqual(seen[0], [...buildPrArgs(packet), '--repo', 'fixture/repository']);
+  const saved = ledger(f.root, f.id).read().delivery.pr;
+  assert.equal(saved.repo, 'fixture/repository'); assert.match(saved.remoteSha, /^[0-9a-f]{40}$/);
+  const retry = deliverPr(f.root, f.id, packet, { findExisting: () => [], runner: () => assert.fail('immutable retry must not create'), repo: 'fixture/repository' });
+  assert.equal(retry.url, saved.url);
   const pending = fixture(t, 'review'); assert.throws(() => deliverPr(pending.root, pending.id, packet, { dryRun: true }), /done/i);
+});
+
+test('ambiguous PR create reconciles exactly one repository-matching existing PR', (t) => {
+  const f = fixture(t); deliverCommit(f.root, f.id, { message: 'ambiguous create' });
+  const { commit } = deliverPush(f.root, f.id, { branch: 'delivery-test' });
+  let lookup = 0;
+  const packet = { branch: 'delivery-test', base: 'main', title: 'Retry safely' };
+  const result = deliverPr(f.root, f.id, packet, {
+    repo: 'fixture/repository', findExisting: () => ++lookup === 1 ? [] : [{ number: 12, url: 'https://github.com/fixture/repository/pull/12',
+      headRefName: packet.branch, baseRefName: packet.base, headRepositoryNameWithOwner: 'fixture/repository',
+      headRefOid: commit, state: 'OPEN' }],
+    runner: () => { throw new Error('transport timed out'); },
+  });
+  assert.equal(result.url, 'https://github.com/fixture/repository/pull/12');
+  assert.equal(lookup, 2); assert.equal(ledger(f.root, f.id).read().delivery.pr.number, 12);
 });
 
 test('changed accepted output is refused before delivery commit', (t) => {
@@ -102,6 +168,12 @@ test('all delivery operations refuse tasks not accepted as done', (t) => {
   assert.throws(() => deliverCommit(f.root, f.id, { message: 'x' }), /done/i);
   assert.throws(() => deliverPush(f.root, f.id, { branch: 'main' }), /done/i);
   assert.throws(() => deliverPr(f.root, f.id, { branch: 'main', base: 'main', title: 'x' }, { dryRun: true }), /done/i);
+});
+
+test('registered framework_deliver schema keeps dryRun optional', () => {
+  const source = readFileSync(fileURLToPath(new URL('./index.mjs', import.meta.url)), 'utf8');
+  assert.match(source, /\['action',\s*'taskId',\s*'packet'\]\);/);
+  assert.match(source, /dryRun:\s*\{ type: 'boolean' \}/);
 });
 
 test('framework_status reconciliation seam reconciles an executor session without a review', (t) => {

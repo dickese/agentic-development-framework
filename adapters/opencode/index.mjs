@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dispatchLock, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
@@ -7,7 +7,7 @@ import { dependencyBaseline, deliverCommit, deliverPr, deliverPush, executorPerm
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost, markOverdue,
   orchestrationSnapshot, orchestratorPrompt, orchestratorRegistry, overdueAttempts,
-  registerOrchestratorSession, runAttemptEngineering } from './orchestrator.mjs';
+  registerOrchestratorSession, runAttemptEngineering, selectAdvanceAction } from './orchestrator.mjs';
 import { inspectPlanning, planStatus, proposePlan, taskPlan } from './planning.mjs';
 
 export function reconcileStatus(root, taskId, key, session) {
@@ -26,7 +26,7 @@ export default {
     const reviewer = 'framework-reviewer';
     const managed = (agent) => agent === reviewer || agent === coordinator || agent === orchestrator;
     const operations = new Set(['framework_dispatch', 'framework_status', 'framework_cancel', 'framework_review', 'framework_capabilities', 'framework_recover', 'framework_engineering',
-      'framework_plan_inspect', 'framework_plan_propose', 'framework_plan_status', 'framework_deliver']);
+      'framework_plan_inspect', 'framework_plan_propose', 'framework_plan_status', 'framework_deliver', 'framework_advance']);
     const canCoordinate = (agent, sessionID) => agent === orchestrator && isRegisteredOrchestrator(root, sessionID) ||
       !config.orchestrator && agent === coordinator;
     const permitted = (agent, operation) => readActions.includes(operation) ||
@@ -183,6 +183,47 @@ export default {
       });
     }
 
+    async function dispatch({ taskId, key }, context, expectedPlanId) {
+      const record = ledger(root, taskId).read();
+      const directory = taskAuthorization(root, taskId, record).approval?.directory;
+      const { attempt, profile, prompt, duplicate } = prepare(root, {
+        taskId, key, profiles: await discover(), directory, parentID: context.sessionID, expectedPlanId,
+        engineeringProfile: config.engineeringProfile,
+        verificationBindings: config.verificationBindings, protectedVerificationPaths: config.protectedVerificationPaths,
+      });
+      return duplicate ? attempt : runAttempt(taskId, key, attempt, profile, prompt);
+    }
+
+    const engineering = (input) => runAttemptEngineering(root, { ...input, profileRef: config.engineeringProfile,
+      verificationBindings: config.verificationBindings });
+
+    async function review({ taskId, key }, context) {
+      const { task, prompt, revision } = taskPackage(root, taskId);
+      const selection = config.orchestrator ? selectProfile({
+        ...task, execution: { allocation: { role: 'review', required_capabilities: ['review'] } },
+      }, await discover()) : null;
+      const { attempt, start } = ledger(root, taskId).update((record) => {
+        const current = record.attempts[record.current];
+        requireGate(record.status === 'review' && current?.key === key && current.taskRevision === revision,
+          'POLICY_DENIED', 'Review requires a successful current attempt');
+        requireGate(!existsSync(path.join(root, 'execution-history', 'opencode', `${taskId}.engineering.lock`)),
+          'DISPATCH_CONFLICT', 'Wait for the engineering operation to finish');
+        if (current.review) return { attempt: current, start: false };
+        const output = snapshot(root, task, current);
+        current.review = { sessionID: `ses_${randomUUID().replaceAll('-', '')}`, status: 'pending',
+          outputRevision: output.revision, files: output.files, allocation: selection?.allocation ?? null };
+        return { attempt: current, start: true };
+      });
+      if (start) {
+        await child({ sessionID: attempt.review.sessionID, parentID: context.sessionID,
+          directory: attempt.workspace.directory, agent: reviewer, permissions: reviewPermissions,
+          model: selection?.profile.model && { ...selection.profile.model,
+            ...(selection.allocation.resolved_variant ? { variant: selection.allocation.resolved_variant } : {}) },
+          prompt: `Review revision ${attempt.review.outputRevision}. Read these changed files: ${attempt.review.files.map(({ file }) => file).join(', ')}.${attempt.plan_id ? ` Plan ${attempt.plan_id} drift at review start: ${taskPlan(root, taskId)?.stale.length ? taskPlan(root, taskId).stale.join('; ') : 'none'}. Report any material drift; do not edit.` : ''} Report findings and checks still owed; do not edit.\n\n${prompt}` });
+      }
+      return attempt.review;
+    }
+
     await ctx.tool.transform((editor) => {
       register(editor, 'capabilities', 'Discover configured OpenCode executor profiles', {}, discover);
       register(editor, 'plan_inspect', 'Inspect canonical input and observed references. request: {entry:{kind,id,path} or {kind:"external",reference}, context:[{kind,id,path}]}',
@@ -195,16 +236,15 @@ export default {
       register(editor, 'deliver', 'Deliver an accepted Task mechanically (commit|push|pr); requires ledger status done',
         { action: { type: 'string', enum: ['commit', 'push', 'pr'] }, taskId: string, packet: object({
           message: string, paths: array(string), branch: string, remote: string, base: string, title: string, body: string, draft: { type: 'boolean' },
-        }, []) },
+        }, []), dryRun: { type: 'boolean' } },
         ({ action, taskId, packet, dryRun }) => action === 'commit' ? deliverCommit(root, taskId, packet) :
-          action === 'push' ? deliverPush(root, taskId, packet) : deliverPr(root, taskId, packet, { dryRun }));
+          action === 'push' ? deliverPush(root, taskId, packet) : deliverPr(root, taskId, packet, { dryRun }),
+        ['action', 'taskId', 'packet']);
       register(editor, 'plan_status', 'Read a persisted plan, exact revisions and current drift',
         { id: string }, ({ id }) => planStatus(root, id));
       register(editor, 'engineering', 'Run a managed engineering capability bound to the current attempt (check|start|wait-ready|capture-ui|stop); profile argv only, no free-form shell',
         { taskId: string, key: string, operation: string, checkId: { type: 'string' } },
-        (input) => runAttemptEngineering(root, { ...input, profileRef: config.engineeringProfile,
-          verificationBindings: config.verificationBindings }),
-        ['taskId', 'key', 'operation']);
+        engineering, ['taskId', 'key', 'operation']);
       registerControl(editor, 'start', 'Start the dedicated Framework Orchestrator session (separate from this chat), seeded from persisted ledger state',
         async (input, context) => {
           const { current } = orchestratorRegistry(root).read();
@@ -228,17 +268,7 @@ export default {
           const lost = current ? markOrchestratorLost(root, 'superseded by explicit session recovery', current.sessionID) : null;
           return { lost, ...(await startOrchestratorSession(context.sessionID)) };
         });
-      register(editor, 'dispatch', 'Dispatch one approved framework task; reuse the same key for duplicate requests', identity,
-        async ({ taskId, key }, context) => {
-          const record = ledger(root, taskId).read();
-          const directory = taskAuthorization(root, taskId, record).approval?.directory;
-          const { attempt, profile, prompt, duplicate } = await prepare(root, {
-            taskId, key, profiles: await discover(), directory, parentID: context.sessionID,
-            engineeringProfile: config.engineeringProfile,
-          });
-          if (duplicate) return attempt;
-          return runAttempt(taskId, key, attempt, profile, prompt);
-        });
+      register(editor, 'dispatch', 'Dispatch one approved framework task; reuse the same key for duplicate requests', identity, dispatch);
       register(editor, 'recover', 'Recover uncertain prompt admission for the same OpenCode session and message IDs', identity,
         async ({ taskId, key }) => {
           const previous = recordAttempt(taskId, key);
@@ -256,17 +286,62 @@ export default {
             requireGate(!plan?.stale.length, 'PLAN_STALE', plan?.stale.join('; '));
             requireGate(record.current === key && current.status === 'unknown' && current.taskRevision === revision &&
               approval?.revision === revision && current.plan_id === approval?.plan_id &&
-              current.workspace.directory === approval.directory, 'DISPATCH_CONFLICT', 'Attempt or approval changed');
+               (current.managedWorktree ? Boolean(approval.worktree) : current.workspace.directory === approval.directory),
+             'DISPATCH_CONFLICT', 'Attempt or approval changed');
             const required = task.execution.allocation.required_capabilities ?? [];
             const profile = profiles.find(({ id, capabilities }) => id === current.profile &&
               required.every((item) => capabilities.includes(item)));
             requireGate(profile, 'CAPABILITY_UNAVAILABLE', current.profile);
-            dependencyBaseline(root, task, current.workspace.directory);
+             dependencyBaseline(root, task, current.workspace.directory, current.managedWorktree);
             snapshot(root, task, current, true);
             current.status = 'reserved';
             return { attempt: current, profile, prompt };
           }));
           return runAttempt(taskId, key, attempt, profile, prompt, true);
+        });
+      register(editor, 'advance', 'Advance one persisted transition of the specified approved Plan after an operator requests execution', { planId: string },
+        async ({ planId }, context) => {
+          requireGate(config.orchestrator, 'POLICY_DENIED', 'Advance requires dedicated Orchestrator mode');
+          const guard = path.join(root, 'execution-history', 'opencode', 'advance.lock');
+          try { mkdirSync(path.dirname(guard), { recursive: true }); mkdirSync(guard); } catch (error) {
+            if (error.code === 'EEXIST') return { action: 'yield', reason: 'another advance step is in progress' };
+            throw error;
+          }
+          try {
+            const selected = selectAdvanceAction(root, planId);
+            if (selected.action === 'yield') return selected;
+            if (selected.action === 'dispatch') {
+              return { ...selected, attempt: await dispatch(selected, context, planId) };
+            }
+            const record = ledger(root, selected.taskId).read();
+            const current = record.attempts[selected.key];
+            if (selected.action === 'verify-review' && current?.status === 'succeeded') {
+              if (current.review) {
+                const reviewed = await status(selected.taskId, selected.key);
+                return { action: 'yield', taskId: selected.taskId, key: selected.key,
+                  reason: `review ${reviewed.review?.status ?? 'pending'}; explicit lifecycle disposition required` };
+              }
+              const { task, revision } = taskPackage(root, selected.taskId);
+              requireGate(revision === current.taskRevision && taskAuthorization(root, selected.taskId, record).approval?.revision === revision,
+                'TASK_NOT_APPROVED', 'Task changed or approval is stale; explicit operator disposition required');
+              const output = snapshot(root, task, current);
+              const checks = new Set([...task.verification.required ?? [], ...task.verification.conditional ?? []]);
+              for (const checkId of checks) {
+                const latest = current.engineering?.findLast((entry) => entry.check === checkId && entry.output_revision === output.revision);
+                if (latest?.passed) continue;
+                if (latest) return { ...selected, action: 'yield', checkId, reason: 'verification failed; operator repair disposition required' };
+                const routes = current.verificationIntegrity?.approvedDefinition.definition.routes[checkId];
+                if (routes?.length !== 1 || routes[0].kind !== 'check') {
+                  return { ...selected, action: 'yield', checkId, reason: 'no single approved direct check; use the configured verification workflow' };
+                }
+                return { ...selected, action: 'check', checkId, ...(await engineering({ ...selected, operation: 'check', checkId })) };
+              }
+              return { ...selected, action: 'review', review: await review(selected, context) };
+            }
+            const result = await status(selected.taskId, selected.key);
+            return { action: selected.action, taskId: selected.taskId, key: selected.key, status: result.status,
+              review_status: result.review?.status ?? null };
+          } finally { rmdirSync(guard); }
         });
       register(editor, 'status', 'Reconcile an OpenCode attempt or review with framework history', identity,
         ({ taskId, key }) => status(taskId, key));
@@ -277,33 +352,7 @@ export default {
         await ctx.session.interrupt({ sessionID: reviewing ? attempt.review.sessionID : attempt.sessionID, resume: false });
         return status(taskId, key);
       });
-      register(editor, 'review', 'Start an independent read-only child review of the current output', identity,
-        async ({ taskId, key }, context) => {
-          const { task, prompt, revision } = taskPackage(root, taskId);
-          const selection = config.orchestrator ? selectProfile({
-            ...task, execution: { allocation: { role: 'review', required_capabilities: ['review'] } },
-          }, await discover()) : null;
-          const { attempt, start } = ledger(root, taskId).update((record) => {
-            const current = record.attempts[record.current];
-            requireGate(record.status === 'review' && current.key === key && current.taskRevision === revision,
-              'POLICY_DENIED', 'Review requires a successful current attempt');
-            requireGate(!existsSync(path.join(root, 'execution-history', 'opencode', `${taskId}.engineering.lock`)),
-              'DISPATCH_CONFLICT', 'Wait for the engineering operation to finish');
-            if (current.review) return { attempt: current, start: false };
-            const output = snapshot(root, task, current);
-            current.review = { sessionID: `ses_${randomUUID().replaceAll('-', '')}`, status: 'pending',
-              outputRevision: output.revision, files: output.files, allocation: selection?.allocation ?? null };
-            return { attempt: current, start: true };
-          });
-          if (start) {
-            await child({ sessionID: attempt.review.sessionID, parentID: context.sessionID,
-              directory: attempt.workspace.directory, agent: reviewer, permissions: reviewPermissions,
-              model: selection?.profile.model && { ...selection.profile.model,
-                ...(selection.allocation.resolved_variant ? { variant: selection.allocation.resolved_variant } : {}) },
-              prompt: `Review revision ${attempt.review.outputRevision}. Read these changed files: ${attempt.review.files.map(({ file }) => file).join(', ')}.${attempt.plan_id ? ` Plan ${attempt.plan_id} drift at review start: ${taskPlan(root, taskId)?.stale.length ? taskPlan(root, taskId).stale.join('; ') : 'none'}. Report any material drift; do not edit.` : ''} Report findings and checks still owed; do not edit.\n\n${prompt}` });
-          }
-          return attempt.review;
-        });
+      register(editor, 'review', 'Start an independent read-only child review of the current output', identity, review);
     });
   },
 };
