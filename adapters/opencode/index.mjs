@@ -10,6 +10,10 @@ import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLos
   registerOrchestratorSession, runAttemptEngineering } from './orchestrator.mjs';
 import { inspectPlanning, planStatus, proposePlan, taskPlan } from './planning.mjs';
 
+export function reconcileStatus(root, taskId, key, session) {
+  return reconcile(root, taskId, key, session);
+}
+
 export default {
   id: 'framework.runtime',
   async setup(ctx) {
@@ -140,7 +144,7 @@ export default {
       }
       const response = await ctx.session.get({ sessionID: attempt.sessionID });
       const session = response.data ?? response;
-      return withPlan(taskId, reconcile(root, taskId, key, session));
+      return withPlan(taskId, reconcileStatus(root, taskId, key, session));
     }
 
     async function startOrchestratorSession(parentID) {
