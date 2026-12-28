@@ -10,11 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const MANIFEST = '.opencode/framework-install.json';
-// Resources managed since the first installer release: every historical manifest must cover these at its revision.
-// Resources listed after the baseline (Issue #9 planning runtime, external-reference schema, and the planning schemas)
-// were not managed by earlier installers, so an older manifest may omit them; entries that are present must still match.
+// Runtime modules managed since the first installer release; Issue #9 added planning.mjs and github-reference.mjs.
 const BASELINE_RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs'];
-const BASELINE_SCHEMAS = ['specifications/schemas/task.schema.json'];
 const SCHEMAS = ['specifications/schemas/task.schema.json', 'specifications/schemas/feature.schema.json',
   'specifications/schemas/implementation-spec.schema.json', 'specifications/schemas/external-reference.schema.json'];
 const RUNTIME = [...BASELINE_RUNTIME, 'planning.mjs', 'github-reference.mjs'];
@@ -114,21 +111,18 @@ function collectResources(commit) {
 
 // Validate a previous manifest against the resources that actually exist at the manifest's own source revision.
 // Canonical entries = current managed paths present there as regular blobs (strict source and digest match).
-// Required entries = every baseline resource plus every skill present at that revision; a manifest must cover all of
-// them and may only add later-managed paths that exist at its revision. The requested target revision is still
-// checked against ALL current resources by collectResources().
+// A historical manifest may record ANY subset of those entries, including the partial ownership the installer itself
+// produces when it reuses pre-existing matching files without claiming them. Omission only relinquishes ownership,
+// which is conservative: a forged digest, source, or path is still rejected, and an omitted entry's file is treated
+// as unowned (identical bytes are reused unclaimed; differing bytes raise EXISTING_FILE_CONFLICT and block apply).
+// The requested target revision is still checked against ALL current resources by collectResources().
 function historicalManifest(commit) {
   const tree = readTree(commit);
   const skills = skillPaths(tree);
   const present = [...fixedPairs(RUNTIME, SCHEMAS), ...skills.map((source) => [source, source])]
     .filter(([source]) => isRegularBlob(tree.get(source)));
   const blobs = readBlobs(commit, present.map(([source]) => source));
-  const canonical = new Map(present.map(([source, target]) => [target, { source, sha256: sha(blobs.get(source)) }]));
-  const required = [...fixedPairs(BASELINE_RUNTIME, BASELINE_SCHEMAS), ...skills.map((source) => [source, source])].map(([source, target]) => {
-    if (canonical.get(target)?.source !== source) throw new Error(`Historical required resource is missing or not a regular blob at ${commit}: ${source}`);
-    return target;
-  });
-  return { canonical, required };
+  return new Map(present.map(([source, target]) => [target, { source, sha256: sha(blobs.get(source)) }]));
 }
 
 function readAdoption(commit, name, resources) {
@@ -192,15 +186,12 @@ function parseManifest(buffer) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema_version !== 1 || typeof parsed.source_revision !== 'string' || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(parsed.source_revision) || !parsed.files || typeof parsed.files !== 'object' || Array.isArray(parsed.files)) throw new Error('Unsupported or malformed manifest');
   const commit = resolveCommit(parsed.source_revision);
   if (commit !== parsed.source_revision) throw new Error('Manifest source revision is not a full commit ID');
-  const { canonical, required } = historicalManifest(commit);
+  const canonical = historicalManifest(commit);
   for (const [rel, entry] of Object.entries(parsed.files)) {
     const resource = canonical.get(rel);
-    if (!resource || entry?.source !== resource.source || entry.sha256 !== resource.sha256) {
+    if (!resource || entry?.source !== resource.source || entry?.sha256 !== resource.sha256) {
       throw new Error(`Manifest entry does not match its canonical source: ${rel}`);
     }
-  }
-  for (const rel of required) {
-    if (!Object.hasOwn(parsed.files, rel)) throw new Error(`Manifest is missing a canonical resource: ${rel}`);
   }
   return parsed;
 }

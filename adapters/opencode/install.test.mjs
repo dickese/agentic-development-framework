@@ -271,12 +271,35 @@ test('upgrade from a pre-Issue9 43-resource install to the 48-resource set valid
     assert.equal(entry.owned_after, true);
   }
 
-  // Historical validation stays strict: missing baseline entries, forged digests, forged entries for paths absent
-  // at commit A, and forged ownership of a path in commit A's tree that is not an installer-managed target are rejected.
+  // A historical manifest may record a legitimate subset: dropping an entry only relinquishes ownership.
   const manifestBytes = readFileSync(target.file(manifestPath));
+  const taskSchema = 'specifications/schemas/task.schema.json';
+  const dropped = structuredClone(manifestA);
+  delete dropped.files[taskSchema];
+  writeFileSync(target.file(manifestPath), JSON.stringify(dropped));
+  const subsetPreview = runSource('--revision', commitB);
+  assert.equal(subsetPreview.status, 0, subsetPreview.stderr);
+  const subsetReport = JSON.parse(subsetPreview.stdout);
+  assert.deepEqual(subsetReport.issues, []);
+  assert.equal(subsetReport.previously_installed_revision, commitA);
+  assert.equal(subsetReport.manifest.owned_files, 47);
+  assert.deepEqual(subsetReport.counts.files, { 'reuse-owned': 42, reuse: 1, create: 5 });
+  const droppedEntry = subsetReport.files.find(({ path: rel }) => rel === taskSchema);
+  assert.equal(droppedEntry.action, 'reuse');
+  assert.equal(droppedEntry.owned_after, false);
+  // The dropped file is now unowned: differing bytes conflict instead of being overwritten.
+  const taskSchemaBytes = readFileSync(target.file(taskSchema));
+  writeFileSync(target.file(taskSchema), 'dropped entry local edit');
+  const droppedConflict = runSource('--revision', commitB, '--apply');
+  assert.equal(droppedConflict.status, 1);
+  assert.match(droppedConflict.stdout, /EXISTING_FILE_CONFLICT/);
+  assert.match(droppedConflict.stdout, /differs and is not installer-owned/);
+  assert.equal(readFileSync(target.file(taskSchema), 'utf8'), 'dropped entry local edit');
+  writeFileSync(target.file(taskSchema), taskSchemaBytes);
+
+  // Historical validation stays strict: forged digests, forged entries for paths absent at commit A, and forged
+  // ownership of a path in commit A's tree that is not an installer-managed target are rejected.
   const forged = [
-    [(() => { const copy = structuredClone(manifestA); delete copy.files['specifications/schemas/task.schema.json']; return copy; })(),
-      /missing a canonical resource: specifications\/schemas\/task\.schema\.json/],
     [(() => { const copy = structuredClone(manifestA);
       copy.files['specifications/schemas/task.schema.json'].sha256 = '0'.repeat(64);
       return copy; })(), /Manifest entry does not match its canonical source: specifications\/schemas\/task\.schema\.json/],
@@ -327,6 +350,156 @@ test('upgrade from a pre-Issue9 43-resource install to the 48-resource set valid
   assert.match(conflict.stdout, /differs from the previously installed manifest digest/);
   assert.equal(readFileSync(tampered, 'utf8'), 'tampered owned file');
   assert.deepEqual(readFileSync(target.file(manifestPath)), manifestBBytes);
+});
+
+test('partial-ownership installs produce subset manifests that validate on later previews and upgrades', (t) => {
+  const seed = fixture(t);
+  const seedApply = seed.run('--apply');
+  assert.equal(seedApply.status, 0, seedApply.stderr);
+  const fullManifest = JSON.parse(readFileSync(seed.file(manifestPath), 'utf8'));
+  assert.equal(Object.keys(fullManifest.files).length, 48);
+
+  // Fixture source repository holding the current 48 resources; the local installer derives its root from its own path.
+  const source = path.join(seed.root, 'source');
+  const localInstaller = path.join(source, 'adapters/opencode/install.mjs');
+  mkdirSync(path.dirname(localInstaller), { recursive: true });
+  copyFileSync(installer, localInstaller);
+  for (const [rel, entry] of Object.entries(fullManifest.files)) {
+    const file = path.join(source, entry.source);
+    mkdirSync(path.dirname(file), { recursive: true });
+    copyFileSync(seed.file(rel), file);
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: source, stdio: 'pipe' });
+  git('init');
+  git('add', '--', 'adapters', 'skills', 'specifications');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture release');
+  const commit1 = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+  // Pre-existing unowned files: one byte-identical and three differing only in CRLF line endings.
+  const unownedIdentical = 'specifications/schemas/task.schema.json';
+  const unownedCrlf = ['skills/global/skill-selection/SKILL.md', '.opencode/agents/framework-reviewer.md',
+    '.opencode/plugins/framework/index.mjs'];
+  const toCrlf = (bytes) => Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'), 'latin1');
+  const target = fixture(t);
+  for (const rel of [unownedIdentical, ...unownedCrlf]) {
+    const canonical = readFileSync(seed.file(rel));
+    const existing = rel === unownedIdentical ? canonical : toCrlf(canonical);
+    if (rel !== unownedIdentical) assert.equal(existing.equals(canonical), false, `fixture ${rel} differs only by line endings`);
+    mkdirSync(path.dirname(target.file(rel)), { recursive: true });
+    writeFileSync(target.file(rel), existing);
+  }
+  const run = (...args) => spawnSync(process.execPath, [localInstaller, target.workspace, ...args], { encoding: 'utf8' });
+
+  const preview = run('--revision', commit1);
+  assert.equal(preview.status, 0, preview.stderr);
+  const firstReport = JSON.parse(preview.stdout);
+  assert.deepEqual(firstReport.issues, []);
+  assert.equal(firstReport.manifest.owned_files, 44);
+  assert.deepEqual(firstReport.counts.files, { create: 44, reuse: 1, 'reuse-line-endings': 3 });
+  assert.equal(existsSync(target.file(manifestPath)), false);
+
+  const apply = run('--revision', commit1, '--apply');
+  assert.equal(apply.status, 0, apply.stderr);
+  const manifest = JSON.parse(readFileSync(target.file(manifestPath), 'utf8'));
+  assert.equal(manifest.source_revision, commit1);
+  assert.equal(Object.keys(manifest.files).length, 44);
+  for (const rel of [unownedIdentical, ...unownedCrlf]) {
+    assert.equal(Object.hasOwn(manifest.files, rel), false, `manifest omits unowned ${rel}`);
+  }
+
+  // The next preview must accept the installer's own subset manifest instead of reporting INVALID_MANIFEST.
+  const second = run('--revision', commit1);
+  assert.equal(second.status, 0, second.stderr);
+  const secondReport = JSON.parse(second.stdout);
+  assert.deepEqual(secondReport.issues, []);
+  assert.equal(secondReport.previously_installed_revision, commit1);
+  assert.equal(secondReport.manifest.owned_files, 44);
+  assert.deepEqual(secondReport.counts.files, { 'reuse-owned': 44, reuse: 1, 'reuse-line-endings': 3 });
+  assert.equal(secondReport.files.find(({ path: rel }) => rel === unownedIdentical).action, 'reuse');
+  assert.equal(secondReport.files.find(({ path: rel }) => rel === unownedIdentical).owned_after, false);
+  for (const rel of unownedCrlf) {
+    const entry = secondReport.files.find(({ path: name }) => name === rel);
+    assert.equal(entry.action, 'reuse-line-endings');
+    assert.equal(entry.owned_after, false);
+  }
+
+  // Re-applying at the same revision keeps the same subset and stable idempotent counts.
+  const reapply = run('--revision', commit1, '--apply');
+  assert.equal(reapply.status, 0, reapply.stderr);
+  assert.equal(Object.keys(JSON.parse(readFileSync(target.file(manifestPath), 'utf8')).files).length, 44);
+  const third = run('--revision', commit1);
+  assert.equal(third.status, 0, third.stderr);
+  assert.deepEqual(JSON.parse(third.stdout).issues, []);
+  assert.deepEqual(JSON.parse(third.stdout).counts.files, { 'reuse-owned': 44, reuse: 1, 'reuse-line-endings': 3 });
+
+  // A newer revision validates the subset manifest against commit1 and updates owned files only.
+  const upgraded = path.join(source, 'adapters/opencode/commands/framework.md');
+  writeFileSync(upgraded, `${readFileSync(upgraded, 'utf8')}\n<!-- fixture upgrade -->\n`);
+  git('add', '--', 'adapters', 'skills', 'specifications');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture upgrade');
+  const commit2 = git('rev-parse', 'HEAD').toString('utf8').trim();
+  assert.notEqual(commit2, commit1);
+  const upgradePreview = run('--revision', commit2);
+  assert.equal(upgradePreview.status, 0, upgradePreview.stderr);
+  const upgradeReport = JSON.parse(upgradePreview.stdout);
+  assert.deepEqual(upgradeReport.issues, []);
+  assert.equal(upgradeReport.previously_installed_revision, commit1);
+  assert.equal(upgradeReport.manifest.owned_files, 44);
+  assert.deepEqual(upgradeReport.counts.files, { update: 1, 'reuse-owned': 43, reuse: 1, 'reuse-line-endings': 3 });
+  const upgradeApply = run('--revision', commit2, '--apply');
+  assert.equal(upgradeApply.status, 0, upgradeApply.stderr);
+  const upgradedManifest = JSON.parse(readFileSync(target.file(manifestPath), 'utf8'));
+  assert.equal(upgradedManifest.source_revision, commit2);
+  assert.equal(Object.keys(upgradedManifest.files).length, 44);
+  const afterUpgrade = run('--revision', commit2);
+  assert.equal(afterUpgrade.status, 0, afterUpgrade.stderr);
+  assert.deepEqual(JSON.parse(afterUpgrade.stdout).issues, []);
+  assert.deepEqual(JSON.parse(afterUpgrade.stdout).counts.files, { 'reuse-owned': 44, reuse: 1, 'reuse-line-endings': 3 });
+});
+
+test('a historical 13-entry subset manifest with canonical entries is accepted and preview proceeds', (t) => {
+  const seed = fixture(t);
+  assert.equal(seed.run('--apply').status, 0);
+  const fullManifest = JSON.parse(readFileSync(seed.file(manifestPath), 'utf8'));
+  const source = path.join(seed.root, 'source');
+  const localInstaller = path.join(source, 'adapters/opencode/install.mjs');
+  mkdirSync(path.dirname(localInstaller), { recursive: true });
+  copyFileSync(installer, localInstaller);
+  for (const [rel, entry] of Object.entries(fullManifest.files)) {
+    const file = path.join(source, entry.source);
+    mkdirSync(path.dirname(file), { recursive: true });
+    copyFileSync(seed.file(rel), file);
+  }
+  const git = (...args) => execFileSync('git', args, { cwd: source, stdio: 'pipe' });
+  git('init');
+  git('add', '--', 'adapters', 'skills', 'specifications');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'partial ownership release');
+  const revision = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+  // 13 canonical entries with correct digests, referencing the previous fixture revision.
+  const subset = Object.fromEntries(Object.entries(fullManifest.files)
+    .filter((_, index) => index % 4 === 0 || index === 1));
+  assert.equal(Object.keys(subset).length, 13);
+  const target = fixture(t);
+  mkdirSync(path.dirname(target.file(manifestPath)), { recursive: true });
+  writeFileSync(target.file(manifestPath), JSON.stringify({
+    schema_version: 1, source_revision: revision, requested_revision: revision,
+    installed_at: new Date().toISOString(), files: subset }));
+  const run = (...args) => spawnSync(process.execPath, [localInstaller, target.workspace, ...args], { encoding: 'utf8' });
+  const preview = run('--revision', revision);
+  assert.equal(preview.status, 0, preview.stderr);
+  const report = JSON.parse(preview.stdout);
+  assert.deepEqual(report.issues, []);
+  assert.equal(report.previously_installed_revision, revision);
+  assert.equal(report.manifest.owned_files, 48);
+  assert.deepEqual(report.counts.files, { restore: 13, create: 35 });
+
+  const apply = run('--revision', revision, '--apply');
+  assert.equal(apply.status, 0, apply.stderr);
+  assert.equal(Object.keys(JSON.parse(readFileSync(target.file(manifestPath), 'utf8')).files).length, 48);
+  const again = run('--revision', revision);
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual(JSON.parse(again.stdout).counts.files, { 'reuse-owned': 48 });
 });
 
 test('fresh install ships every schema planning loads, and the installed runtime inspects Feature and implementation-spec YAML', (t) => {
