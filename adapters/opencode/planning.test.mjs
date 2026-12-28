@@ -141,6 +141,41 @@ test('propose + approvePlan per-task: drafts not written by Core, grant after ex
   assert.equal(auth.approval.revision, taskPackage(f.root, 'TASK-002').revision);
 });
 
+test('managed worktree grant records validated operator metadata and preserves directory API', (t) => {
+  const f = fixture(t);
+  const plan = propose(f.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  const supplied = { managedRoot: 'managed/worktrees', targetBranch: 'main', taskBranchPrefix: 'agent-' };
+  const approved = approvePlan(f.root, plan.id, { reference: 'human-managed', mode: 'plan',
+    managedWorktreeFor: (task) => { assert.equal(task.repository, 'repo'); return supplied; } });
+  const grant = approved.approval.grants['TASK-001'];
+  assert.deepEqual(grant, { revision: plan.dag.find(({ id }) => id === 'TASK-001').revision,
+    worktree: { kind: 'managed', repository: 'repo', ...supplied }, reference: 'human-managed',
+    at: grant.at, automatic: true, plan_id: plan.id });
+  assert.deepEqual(taskPlan(f.root, 'TASK-001').grant, grant);
+  assert.equal(Object.hasOwn(grant, 'directory'), false);
+
+  const g = fixture(t);
+  const legacy = propose(g.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  const legacyApproved = approvePlan(g.root, legacy.id, { reference: 'legacy', mode: 'per-task', directoryFor: () => g.directory });
+  assert.equal(legacyApproved.approval.grants['TASK-001'].directory, g.directory);
+  assert.equal(legacyApproved.approval.grants['TASK-001'].worktree, undefined);
+});
+
+test('managed callback is exclusive and malformed metadata fails without binding', (t) => {
+  const f = fixture(t);
+  const plan = propose(f.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  const valid = { managedRoot: 'managed', targetBranch: 'main', taskBranchPrefix: 'agent-' };
+  for (const bad of [null, {}, { ...valid, extra: true }, { ...valid, managedRoot: '../outside' },
+    { ...valid, managedRoot: '.git/worktrees' }, { ...valid, targetBranch: '-unsafe' },
+    { ...valid, taskBranchPrefix: 'bad name' }]) {
+    assert.throws(() => approvePlan(f.root, plan.id, { reference: 'h', mode: 'per-task', managedWorktreeFor: () => bad }), /managed|branch/);
+    assert.equal(taskPlan(f.root, 'TASK-001'), null);
+  }
+  assert.throws(() => approvePlan(f.root, plan.id, { reference: 'h', mode: 'per-task',
+    directoryFor: () => f.directory, managedWorktreeFor: () => valid }), /mutually exclusive/);
+  assert.equal(taskPlan(f.root, 'TASK-001'), null);
+});
+
 test('plan mode: low-risk automatic, high-risk never automatic', (t) => {
   const f = fixture(t);
   const low = propose(f.root, requirementEntry, {
@@ -164,6 +199,25 @@ test('conflict/ambiguity findings block approval; assumptions and risks do not',
   const ok = propose(f.root, requirementEntry, { findings: [{ kind: 'assumption', detail: 'Assumed local-only' }, { kind: 'risk', detail: 'Scope creep' }],
     tasks: ['TASK-001'], view: { context: [taskEntry] } });
   assert.ok(approvePlan(f.root, ok.id, { reference: 'h', mode: 'per-task', directoryFor: () => f.directory }).approval);
+});
+
+test('stale or rejected Plans do not invoke grant callbacks', (t) => {
+  const f = fixture(t);
+  const ref = observeReference(f.root, observation());
+  linkReference(f.root, { artifact: requirementEntry, relation: 'source', reference: ref.id, revision: ref.revision });
+  const plan = propose(f.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  observeReference(f.root, observation({ snapshot: 'rev-2', content_hash: 'b'.repeat(64),
+    retrieved_at: '2026-12-27T00:00:00.000Z' }));
+  let calls = 0;
+  assert.throws(() => approvePlan(f.root, plan.id, { reference: 'h', mode: 'per-task',
+    managedWorktreeFor: () => { calls += 1; return { managedRoot: 'managed', targetBranch: 'main', taskBranchPrefix: 'agent-' }; } }), /PLAN_STALE/);
+  assert.equal(calls, 0);
+
+  const blocked = propose(f.root, requirementEntry, { findings: [{ kind: 'conflict', detail: 'unresolved' }],
+    tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  assert.throws(() => approvePlan(f.root, blocked.id, { reference: 'h', mode: 'per-task',
+    managedWorktreeFor: () => { calls += 1; return {}; } }), /conflicts/);
+  assert.equal(calls, 0);
 });
 
 test('stale detection: new external snapshot flags plan, blocks approveTask; drift_token stable', (t) => {

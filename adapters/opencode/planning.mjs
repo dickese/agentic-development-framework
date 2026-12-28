@@ -292,9 +292,28 @@ function drift(root, state, plan) {
   return { stale, drift_token: stale.length ? hash([plan.id, stale]) : null };
 }
 
-// Called only by the trusted operator. The Issue #7 workspace guard is supplied by governance.
-export function approvePlan(root, id, { reference, mode, directoryFor }) {
+function managedWorktreeGrant(task, supplied) {
+  gate(supplied && typeof supplied === 'object' && !Array.isArray(supplied) &&
+    Object.keys(supplied).sort().join(',') === 'managedRoot,targetBranch,taskBranchPrefix',
+  `Invalid managed worktree grant for ${task.id}`);
+  const { managedRoot, targetBranch, taskBranchPrefix } = supplied;
+  // Both the repository key and the worktree root are relative to the Framework workspace.
+  gate(typeof managedRoot === 'string' && /^[\p{L}\p{N}_. /-]+$/u.test(managedRoot) &&
+    managedRoot.split('/').every((part) => part && part !== '.' && part !== '..' &&
+      !/[ .]$/.test(part) && part.toLowerCase() !== '.git'), `Invalid managed root for ${task.id}`);
+  const refFragment = (value) => typeof value === 'string' && value.length <= 128 &&
+    /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/.test(value) && !value.includes('..') &&
+    value.split('/').every((part) => part && !part.startsWith('.') && !part.endsWith('.') && !part.endsWith('.lock'));
+  gate(refFragment(targetBranch) && refFragment(taskBranchPrefix), `Invalid branch fragment for ${task.id}`);
+  return { kind: 'managed', repository: task.repository, managedRoot, targetBranch, taskBranchPrefix };
+}
+
+// Called only by the trusted operator. The workspace guard is supplied by governance.
+export function approvePlan(root, id, { reference, mode, directoryFor, managedWorktreeFor }) {
   gate(hasText(reference) && ['per-task', 'plan'].includes(mode), 'Invalid approval reference or policy');
+  gate(!(directoryFor && managedWorktreeFor), 'directoryFor and managedWorktreeFor are mutually exclusive');
+  gate(typeof directoryFor === 'function' || typeof managedWorktreeFor === 'function',
+    'Provide directoryFor or managedWorktreeFor');
   return dispatchLock(root, () => plans(root).update((state) => {
     const plan = Object.hasOwn(state.proposals, id) && state.proposals[id];
     gate(plan && !plan.approval, 'Expected an unapproved plan');
@@ -312,9 +331,11 @@ export function approvePlan(root, id, { reference, mode, directoryFor }) {
       const priorNode = prior?.dag.find(({ id: taskID }) => taskID === node.id);
       gate(!prior || priorNode?.revision === revision,
         `Propose a successor instead of rewriting ${node.id}`);
-      const directory = directoryFor(task);
       const extra = task.human_approval?.required_before_execution === true || ['high', 'critical'].includes(task.verification.risk_level);
-      grants[node.id] = { revision, directory, reference, at, automatic: mode === 'plan' && !extra, plan_id: id };
+      const common = { revision, reference, at, automatic: mode === 'plan' && !extra, plan_id: id };
+      grants[node.id] = managedWorktreeFor ?
+        { ...common, worktree: managedWorktreeGrant(task, managedWorktreeFor(task)) } :
+        { ...common, directory: directoryFor(task) };
       state.task_plans[node.id] = id;
     }
     plan.approval = { reference, mode, at, grants };
