@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { digest, ledger, taskPackage } from './artifacts.mjs';
-import { approvePlan, awaitsPlanApproval, inspectPlanning, linkReference, observeReference, planStatus, proposePlan, referenceIdentity, taskPlan } from './planning.mjs';
+import { approvePlan, awaitsPlanApproval, dismissPlan, inspectPlanning, linkReference, observeReference, planStatus, proposePlan, referenceIdentity, taskPlan } from './planning.mjs';
 import { accept, approveAttemptDrift, approveTask, prepare, reconcile, snapshot, taskAuthorization } from './governance.mjs';
 
 function taskDoc(id, overrides = {}) {
@@ -261,6 +261,73 @@ test('plan-dismiss withdraws an unapproved plan and unblocks Task approval', (t)
   assert.throws(() => planStatus(f.root, plan.id), /Unknown plan/);
   const approval = approveTask(f.root, 'TASK-001', f.directory, 'legacy-after-dismiss');
   assert.equal(approval.plan_id, undefined);
+});
+
+test('plan-dismiss rejects unknown ids, blank references, bound plans, approved plans, and repeated dismissal', (t) => {
+  const f = fixture(t);
+  const operator = fileURLToPath(new URL('./operator.mjs', import.meta.url));
+  const statePath = path.join(f.root, 'execution-history/opencode/planning.json');
+  const dismiss = (...args) => spawnSync(process.execPath, [operator, 'plan-dismiss', ...args], { cwd: f.root, encoding: 'utf8' });
+  const state = () => JSON.parse(readFileSync(statePath, 'utf8'));
+
+  // Unknown id is rejected.
+  const unknown = dismiss('0'.repeat(64), 'human-dismiss');
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /Expected an unapproved plan/);
+  assert.equal(existsSync(statePath), false, 'rejected dismissal does not create planning state');
+
+  // Blank reference is rejected through the CLI and the API; the plan stays pending.
+  const edited = taskDoc('TASK-001', { title: 'Edited in plan' });
+  const plan = propose(f.root, taskEntry, {
+    changes: [{ ...taskEntry, body: edited, reason: 'scope fix' }], tasks: ['TASK-001'] });
+  const blank = dismiss(plan.id, '   ');
+  assert.equal(blank.status, 1);
+  assert.match(blank.stderr, /USAGE: plan-dismiss <plan-id> <human reference>/);
+  assert.throws(() => dismissPlan(f.root, plan.id, { reference: '  ' }), /Supply the human dismissal reference/);
+  assert.equal(planStatus(f.root, plan.id).id, plan.id);
+  assert.equal(state().dismissed, undefined);
+
+  // A plan bound to a Task cannot be dismissed even if its approval record is absent.
+  f.publish(plan);
+  const bound = state();
+  bound.task_plans['TASK-001'] = plan.id;
+  writeFileSync(statePath, JSON.stringify(bound));
+  assert.throws(() => dismissPlan(f.root, plan.id, { reference: 'human-dismiss' }), /bound to a Task; dismiss is unavailable/);
+  assert.equal(state().proposals[plan.id].id, plan.id);
+  assert.equal(state().task_plans['TASK-001'], plan.id);
+
+  // Restore the unapproved, unbound proposal, then dismiss it once.
+  const unbound = state();
+  delete unbound.task_plans['TASK-001'];
+  writeFileSync(statePath, JSON.stringify(unbound));
+  const first = dismiss(plan.id, 'human-dismiss');
+  assert.equal(first.status, 0, first.stderr);
+  const afterDismiss = state();
+  assert.equal(Object.hasOwn(afterDismiss.proposals, plan.id), false);
+  assert.deepEqual(afterDismiss.dismissed.map(({ id, reference }) => ({ id, reference })),
+    [{ id: plan.id, reference: 'human-dismiss' }]);
+
+  // Repeated dismissal is rejected and records no second entry.
+  const repeated = dismiss(plan.id, 'human-dismiss-again');
+  assert.equal(repeated.status, 1);
+  assert.match(repeated.stderr, /Expected an unapproved plan/);
+  assert.equal(state().dismissed.length, 1);
+
+  // An approved plan cannot be dismissed; its approval, grant binding, and Task binding remain intact.
+  const approvalPlan = propose(f.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  const granted = approvePlan(f.root, approvalPlan.id, { reference: 'human-approve', mode: 'per-task', directoryFor: () => f.directory });
+  const before = state();
+  const rejected = dismiss(approvalPlan.id, 'human-dismiss');
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /Expected an unapproved plan/);
+  assert.throws(() => dismissPlan(f.root, approvalPlan.id, { reference: 'human-dismiss' }), /Expected an unapproved plan/);
+  const after = state();
+  assert.deepEqual(after.proposals[approvalPlan.id].approval, granted.approval);
+  assert.equal(after.proposals[approvalPlan.id].approval.reference, 'human-approve');
+  assert.equal(after.proposals[approvalPlan.id].approval.grants['TASK-001'].revision, granted.approval.grants['TASK-001'].revision);
+  assert.equal(after.task_plans['TASK-001'], approvalPlan.id);
+  assert.equal(taskPlan(f.root, 'TASK-001').id, approvalPlan.id);
+  assert.deepEqual(after.dismissed, before.dismissed);
 });
 
 test('accept with stale plan requires matching drift approval; new drift invalidates prior approval', (t) => {

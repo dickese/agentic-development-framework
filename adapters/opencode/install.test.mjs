@@ -36,13 +36,17 @@ test('installer previews and installs only canonical resources, preserving proje
   assert.equal(apply.status, 0, apply.stderr);
   const manifest = JSON.parse(readFileSync(file('.opencode/framework-install.json'), 'utf8'));
   assert.match(manifest.source_revision, /^[a-f0-9]{40,64}$/);
+  assert.deepEqual(JSON.parse(apply.stdout).counts.files, { create: 48 });
+  assert.equal(Object.keys(manifest.files).length, 48);
   for (const resource of [plugin, command, 'tasks', 'execution-history/opencode',
     '.opencode/plugins/framework/planning.mjs', '.opencode/plugins/framework/github-reference.mjs',
     '.opencode/plugins/framework/operator.mjs', 'specifications/schemas/task.schema.json',
+    'specifications/schemas/feature.schema.json', 'specifications/schemas/implementation-spec.schema.json',
     'specifications/schemas/external-reference.schema.json', 'skills/global/context-engineering/SKILL.md']) {
     assert.ok(existsSync(file(resource)), resource);
   }
   for (const resource of ['.opencode/plugins/framework/planning.mjs', '.opencode/plugins/framework/github-reference.mjs',
+    'specifications/schemas/feature.schema.json', 'specifications/schemas/implementation-spec.schema.json',
     'specifications/schemas/external-reference.schema.json']) {
     assert.ok(Object.hasOwn(manifest.files, resource), `manifest owns ${resource}`);
     assert.equal(sha(readFileSync(file(resource))), manifest.files[resource].sha256);
@@ -169,7 +173,8 @@ test('phase 2 adoption plan stays valid as resources grow and never claims unlis
   const { file, run } = fixture(t);
   const adoption = JSON.parse(readFileSync(fileURLToPath(new URL('./adoptions/photo-app-phase2.json', import.meta.url)), 'utf8'));
   const added = ['.opencode/plugins/framework/planning.mjs', '.opencode/plugins/framework/github-reference.mjs',
-    'specifications/schemas/external-reference.schema.json'];
+    'specifications/schemas/external-reference.schema.json', 'specifications/schemas/feature.schema.json',
+    'specifications/schemas/implementation-spec.schema.json'];
   assert.equal(Object.keys(adoption).length, 43);
   for (const rel of added) assert.equal(Object.hasOwn(adoption, rel), false, rel);
 
@@ -196,6 +201,223 @@ test('phase 2 adoption plan stays valid as resources grow and never claims unlis
   assert.equal(identical.status, 0, identical.stderr);
   assert.equal(JSON.parse(identical.stdout).counts.files.reuse, 1);
   assert.equal(JSON.parse(identical.stdout).files.find(({ path: name }) => name === added[0]).owned_after, false);
+});
+
+test('upgrade from a pre-Issue9 43-resource install to the 48-resource set validates the historical manifest strictly', (t) => {
+  const seed = fixture(t);
+  const seedApply = seed.run('--apply');
+  assert.equal(seedApply.status, 0, seedApply.stderr);
+  const fullManifest = JSON.parse(readFileSync(seed.file(manifestPath), 'utf8'));
+  assert.equal(Object.keys(fullManifest.files).length, 48);
+  const targetOf = (source) => Object.entries(fullManifest.files).find(([, entry]) => entry.source === source)[0];
+  const addedSources = ['adapters/opencode/planning.mjs', 'adapters/opencode/github-reference.mjs',
+    'specifications/schemas/external-reference.schema.json', 'specifications/schemas/feature.schema.json',
+    'specifications/schemas/implementation-spec.schema.json'];
+
+  // Commit A is a genuine pre-Issue9 revision: its installer manages the 43 earlier resources and its tree lacks the five later ones.
+  const source = path.join(seed.root, 'source');
+  const localInstaller = path.join(source, 'adapters/opencode/install.mjs');
+  mkdirSync(path.dirname(localInstaller), { recursive: true });
+  for (const [rel, entry] of Object.entries(fullManifest.files)) {
+    const file = path.join(source, entry.source);
+    mkdirSync(path.dirname(file), { recursive: true });
+    copyFileSync(seed.file(rel), file);
+  }
+  const currentInstaller = readFileSync(installer, 'utf8');
+  const preIssue9Installer = currentInstaller
+    .replace(/const SCHEMAS = \[[\s\S]*?\];/, "const SCHEMAS = ['specifications/schemas/task.schema.json'];")
+    .replace(/const RUNTIME = \[[\s\S]*?\];/,
+      "const RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs'];");
+  assert.notEqual(preIssue9Installer, currentInstaller);
+  writeFileSync(localInstaller, preIssue9Installer);
+  for (const sourcePath of addedSources) rmSync(path.join(source, sourcePath));
+  const git = (...args) => execFileSync('git', args, { cwd: source, stdio: 'pipe' });
+  git('init');
+  git('add', '--', 'adapters', 'skills', 'specifications');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'pre-Issue9 release');
+  const commitA = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+  const target = fixture(t);
+  const runSource = (...args) => spawnSync(process.execPath, [localInstaller, target.workspace, ...args], { encoding: 'utf8' });
+  const installA = runSource('--revision', commitA, '--apply');
+  assert.equal(installA.status, 0, installA.stderr);
+  const manifestA = JSON.parse(readFileSync(target.file(manifestPath), 'utf8'));
+  assert.equal(manifestA.source_revision, commitA);
+  assert.equal(Object.keys(manifestA.files).length, 43);
+  for (const sourcePath of addedSources) assert.equal(existsSync(target.file(targetOf(sourcePath))), false);
+
+  // Commit B adds the Issue #9 runtime, the external-reference schema, and the planning schemas.
+  writeFileSync(localInstaller, currentInstaller);
+  for (const sourcePath of addedSources) {
+    const file = path.join(source, sourcePath);
+    mkdirSync(path.dirname(file), { recursive: true });
+    copyFileSync(seed.file(targetOf(sourcePath)), file);
+  }
+  git('add', '--', 'adapters', 'skills', 'specifications');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', '48-resource release');
+  const commitB = git('rev-parse', 'HEAD').toString('utf8').trim();
+
+  // The historical manifest is validated against commit A's installer and tree, not commit B's resource list.
+  const previewAB = runSource('--revision', commitB);
+  assert.equal(previewAB.status, 0, previewAB.stderr);
+  const reportAB = JSON.parse(previewAB.stdout);
+  assert.equal(reportAB.previously_installed_revision, commitA);
+  assert.deepEqual(reportAB.issues, []);
+  assert.deepEqual(reportAB.counts.files, { 'reuse-owned': 43, create: 5 });
+  assert.equal(reportAB.manifest.owned_files, 48);
+  for (const sourcePath of addedSources) {
+    const entry = reportAB.files.find(({ path: rel }) => rel === targetOf(sourcePath));
+    assert.equal(entry.action, 'create');
+    assert.equal(entry.owned_after, true);
+  }
+
+  // Historical validation stays strict: missing baseline entries, forged digests, forged entries for paths absent
+  // at commit A, and forged ownership of a path in commit A's tree that is not an installer-managed target are rejected.
+  const manifestBytes = readFileSync(target.file(manifestPath));
+  const forged = [
+    [(() => { const copy = structuredClone(manifestA); delete copy.files['specifications/schemas/task.schema.json']; return copy; })(),
+      /missing a canonical resource: specifications\/schemas\/task\.schema\.json/],
+    [(() => { const copy = structuredClone(manifestA);
+      copy.files['specifications/schemas/task.schema.json'].sha256 = '0'.repeat(64);
+      return copy; })(), /Manifest entry does not match its canonical source: specifications\/schemas\/task\.schema\.json/],
+    [(() => { const copy = structuredClone(manifestA);
+      copy.files['.opencode/plugins/framework/planning.mjs'] = { source: 'adapters/opencode/planning.mjs',
+        sha256: fullManifest.files['.opencode/plugins/framework/planning.mjs'].sha256 };
+      return copy; })(), /Manifest entry does not match its canonical source: \.opencode\/plugins\/framework\/planning\.mjs/],
+    [(() => { const copy = structuredClone(manifestA);
+      copy.files['.opencode/plugins/framework/install.mjs'] = { source: 'adapters/opencode/install.mjs',
+        sha256: sha(git('show', `${commitA}:adapters/opencode/install.mjs`)) };
+      return copy; })(), /Manifest entry does not match its canonical source: \.opencode\/plugins\/framework\/install\.mjs/],
+  ];
+  for (const [tampered, pattern] of forged) {
+    writeFileSync(target.file(manifestPath), JSON.stringify(tampered));
+    const rejected = runSource('--revision', commitB, '--apply');
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stdout, /INVALID_MANIFEST/);
+    assert.match(rejected.stdout, pattern);
+  }
+  writeFileSync(target.file(manifestPath), manifestBytes);
+
+  const applyB = runSource('--revision', commitB, '--apply');
+  assert.equal(applyB.status, 0, applyB.stderr);
+  const manifestB = JSON.parse(readFileSync(target.file(manifestPath), 'utf8'));
+  assert.equal(manifestB.source_revision, commitB);
+  assert.equal(Object.keys(manifestB.files).length, 48);
+  for (const [rel, entry] of Object.entries(manifestB.files)) {
+    assert.equal(sha(readFileSync(target.file(rel))), entry.sha256);
+    assert.equal(sha(git('show', `${commitB}:${entry.source}`)), entry.sha256);
+  }
+  for (const sourcePath of addedSources) assert.ok(Object.hasOwn(manifestB.files, targetOf(sourcePath)), sourcePath);
+
+  // Post-apply preview at the same revision is idempotent: every resource is owned and reused.
+  const again = runSource('--revision', commitB);
+  assert.equal(again.status, 0, again.stderr);
+  const againReport = JSON.parse(again.stdout);
+  assert.deepEqual(againReport.issues, []);
+  assert.deepEqual(againReport.counts.files, { 'reuse-owned': 48 });
+  assert.ok(againReport.files.every(({ owned_after: owned }) => owned));
+
+  // A modified installer-owned file is never overwritten or silently accepted.
+  const manifestBBytes = readFileSync(target.file(manifestPath));
+  const tampered = target.file('.opencode/commands/framework.md');
+  writeFileSync(tampered, 'tampered owned file');
+  const conflict = runSource('--revision', commitB, '--apply');
+  assert.equal(conflict.status, 1);
+  assert.match(conflict.stdout, /EXISTING_FILE_CONFLICT/);
+  assert.match(conflict.stdout, /differs from the previously installed manifest digest/);
+  assert.equal(readFileSync(tampered, 'utf8'), 'tampered owned file');
+  assert.deepEqual(readFileSync(target.file(manifestPath)), manifestBBytes);
+});
+
+test('fresh install ships every schema planning loads, and the installed runtime inspects Feature and implementation-spec YAML', (t) => {
+  const { workspace, file, run } = fixture(t);
+  const apply = run('--apply');
+  assert.equal(apply.status, 0, apply.stderr);
+  const manifest = JSON.parse(readFileSync(file(manifestPath), 'utf8'));
+  assert.equal(Object.keys(manifest.files).length, 48);
+  for (const name of ['task', 'feature', 'implementation-spec', 'external-reference']) {
+    const rel = `specifications/schemas/${name}.schema.json`;
+    assert.ok(existsSync(file(rel)), rel);
+    assert.ok(Object.hasOwn(manifest.files, rel), `manifest owns ${rel}`);
+    assert.equal(sha(readFileSync(file(rel))), manifest.files[rel].sha256);
+  }
+  // The installed plugin resolves npm packages from its own directory (after `npm ci`); reuse the adapter's installed packages.
+  symlinkSync(fileURLToPath(new URL('./node_modules', import.meta.url)), file('.opencode/plugins/framework/node_modules'),
+    process.platform === 'win32' ? 'junction' : 'dir');
+
+  const write = (rel, body) => { mkdirSync(path.dirname(file(rel)), { recursive: true }); writeFileSync(file(rel), body); };
+  const implementation = `schema_version: "1.0"
+implementation:
+  id: IMPL-FEAT-001-BE
+  feature_id: FEAT-001
+  repository: backend
+  repository_role: backend
+  status: draft
+  source_refs:
+    design: project-docs/features/FEAT-001/design.md
+    requirements:
+      - project-docs/requirements/FR-001-example.md
+  scope:
+    in:
+      - src/example.ts
+    out: []
+  interfaces: []
+  validation:
+    checks:
+      - unit
+`;
+  write('project-docs/requirements/FR-001-example.md', '# FR-001: Example\n\nOutcome.\n');
+  write('project-docs/features/FEAT-001/design.md', '# FEAT-001 design\n');
+  write('project-docs/features/FEAT-001/implementation-spec.yaml', implementation);
+  write('project-docs/features/FEAT-001.yaml', `schema_version: "1.0"
+feature:
+  id: FEAT-001
+  title: Example feature
+  status: draft
+  requirements:
+    - id: FR-001
+      path: project-docs/requirements/FR-001-example.md
+      version: "1"
+  design:
+    path: project-docs/features/FEAT-001/design.md
+    version: "1"
+  adr_refs: []
+  implementations:
+    - id: IMPL-FEAT-001-BE
+      repository: backend
+      path: project-docs/features/FEAT-001/implementation-spec.yaml
+      status: draft
+  tasks:
+    - id: TASK-001
+      path: tasks/TASK-001.yaml
+`);
+  write('tasks/TASK-001.yaml', JSON.stringify({ schema_version: '1.0', task: {
+    id: 'TASK-001', status: 'draft', type: 'implementation', repository: 'repo', title: 'Task TASK-001',
+    scope: { in: ['a.txt'], out: [] }, acceptance_criteria: [{ id: 'AC-1', description: 'a.txt exists' }],
+    dependencies: [], execution: { strategy: 'dynamic', allocation: { required_capabilities: ['test'] },
+      workspace: { isolation: 'git-worktree', write_scope: ['repo/a.txt'] } },
+    verification: { profile: 'low', risk_level: 'low', required: [] } } }));
+  write('requests/feature-inspect.json', JSON.stringify({
+    entry: { kind: 'feature', id: 'FEAT-001', path: 'project-docs/features/FEAT-001.yaml' } }));
+
+  const operator = file('.opencode/plugins/framework/operator.mjs');
+  const inspect = () => spawnSync(process.execPath, [operator, 'plan-inspect', 'requests/feature-inspect.json'],
+    { cwd: workspace, encoding: 'utf8' });
+  const ok = inspect();
+  assert.equal(ok.status, 0, ok.stderr);
+  const view = JSON.parse(ok.stdout);
+  // Feature expansion validates feature.schema.json and the YAML implementation document against implementation-spec.schema.json.
+  assert.deepEqual(view.artifacts.map(({ kind }) => kind).sort(), ['design', 'feature', 'implementation', 'requirement', 'task']);
+  const spec = view.artifacts.find(({ kind }) => kind === 'implementation');
+  assert.equal(spec.id, 'IMPL-FEAT-001-BE');
+  assert.equal(spec.revision, sha(readFileSync(file('project-docs/features/FEAT-001/implementation-spec.yaml'))));
+  assert.equal(view.basis.length, 64);
+
+  // The installed implementation-spec schema is enforced, not merely present: dropping its required validation section fails inspection.
+  write('project-docs/features/FEAT-001/implementation-spec.yaml', implementation.replace(/  validation:[\s\S]*$/, ''));
+  const invalid = inspect();
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /Invalid implementation artifact: IMPL-FEAT-001-BE/);
 });
 
 test('installer preserves the previous manifest if a reused owned resource changes during apply', (t) => {

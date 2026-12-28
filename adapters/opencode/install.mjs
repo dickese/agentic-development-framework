@@ -10,9 +10,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const MANIFEST = '.opencode/framework-install.json';
-const SCHEMAS = ['specifications/schemas/task.schema.json', 'specifications/schemas/external-reference.schema.json'];
-const RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs',
-  'planning.mjs', 'github-reference.mjs'];
+// Resources managed since the first installer release: every historical manifest must cover these at its revision.
+// Resources listed after the baseline (Issue #9 planning runtime, external-reference schema, and the planning schemas)
+// were not managed by earlier installers, so an older manifest may omit them; entries that are present must still match.
+const BASELINE_RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs'];
+const BASELINE_SCHEMAS = ['specifications/schemas/task.schema.json'];
+const SCHEMAS = ['specifications/schemas/task.schema.json', 'specifications/schemas/feature.schema.json',
+  'specifications/schemas/implementation-spec.schema.json', 'specifications/schemas/external-reference.schema.json'];
+const RUNTIME = [...BASELINE_RUNTIME, 'planning.mjs', 'github-reference.mjs'];
 const PACKAGE = ['package.json', 'package-lock.json'];
 const AGENTS = ['framework-coordinator.md', 'framework-orchestrator.md', 'framework-reviewer.md'];
 const ALWAYS = ['framework-operating-contract', 'skill-selection', 'context-engineering', 'minimal-implementation'];
@@ -76,7 +81,7 @@ function readBlobs(commit, paths) {
   if (offset !== output.length) throw fail('Unexpected trailing Git output');
   return blobs;
 }
-function collectResources(commit) {
+function readTree(commit) {
   const output = git(['ls-tree', '-r', '-z', commit, '--', 'adapters/opencode', 'skills/global', ...SCHEMAS], { encoding: null });
   const tree = new Map();
   for (const record of output.toString('utf8').split('\0').filter(Boolean)) {
@@ -85,20 +90,45 @@ function collectResources(commit) {
     const [mode, type] = record.slice(0, tab).split(' ');
     tree.set(record.slice(tab + 1), { mode, type });
   }
-  const fixed = [
-    ...[...RUNTIME, ...PACKAGE].map((name) => [`adapters/opencode/${name}`, `.opencode/plugins/framework/${name}`]),
-    ...AGENTS.map((name) => [`adapters/opencode/agents/${name}`, `.opencode/agents/${name}`]),
-    ['adapters/opencode/commands/framework.md', '.opencode/commands/framework.md'], ...SCHEMAS.map((name) => [name, name]),
-  ];
-  const skills = [...tree.keys()].filter((name) => /^skills\/global\/[a-z0-9-]+\/SKILL\.md$/.test(name)).sort();
+  return tree;
+}
+const isRegularBlob = (entry) => Boolean(entry && entry.type === 'blob' && /^100(?:644|755)$/.test(entry.mode));
+const skillPaths = (tree) => [...tree.keys()].filter((name) => /^skills\/global\/[a-z0-9-]+\/SKILL\.md$/.test(name)).sort();
+const fixedPairs = (runtime, schemas) => [
+  ...[...runtime, ...PACKAGE].map((name) => [`adapters/opencode/${name}`, `.opencode/plugins/framework/${name}`]),
+  ...AGENTS.map((name) => [`adapters/opencode/agents/${name}`, `.opencode/agents/${name}`]),
+  ['adapters/opencode/commands/framework.md', '.opencode/commands/framework.md'], ...schemas.map((name) => [name, name]),
+];
+function collectResources(commit) {
+  const tree = readTree(commit);
+  const skills = skillPaths(tree);
   for (const id of ALWAYS) if (!skills.includes(`skills/global/${id}/SKILL.md`)) throw fail(`Missing required always-on skill at ${commit}: ${id}`);
-  const resources = [...fixed, ...skills.map((source) => [source, source])];
+  const resources = [...fixedPairs(RUNTIME, SCHEMAS), ...skills.map((source) => [source, source])];
   for (const [source] of resources) {
     const entry = tree.get(source);
-    if (!entry || entry.type !== 'blob' || !/^100(?:644|755)$/.test(entry.mode)) throw fail(`Missing or non-regular-blob source resource${entry ? ` (mode ${entry.mode}, type ${entry.type})` : ''} at ${commit}: ${source}`);
+    if (!isRegularBlob(entry)) throw fail(`Missing or non-regular-blob source resource${entry ? ` (mode ${entry.mode}, type ${entry.type})` : ''} at ${commit}: ${source}`);
   }
   const blobs = readBlobs(commit, [...new Set(resources.map(([source]) => source))]);
   return resources.map(([source, target]) => ({ source, target, bytes: blobs.get(source), sha256: sha(blobs.get(source)) }));
+}
+
+// Validate a previous manifest against the resources that actually exist at the manifest's own source revision.
+// Canonical entries = current managed paths present there as regular blobs (strict source and digest match).
+// Required entries = every baseline resource plus every skill present at that revision; a manifest must cover all of
+// them and may only add later-managed paths that exist at its revision. The requested target revision is still
+// checked against ALL current resources by collectResources().
+function historicalManifest(commit) {
+  const tree = readTree(commit);
+  const skills = skillPaths(tree);
+  const present = [...fixedPairs(RUNTIME, SCHEMAS), ...skills.map((source) => [source, source])]
+    .filter(([source]) => isRegularBlob(tree.get(source)));
+  const blobs = readBlobs(commit, present.map(([source]) => source));
+  const canonical = new Map(present.map(([source, target]) => [target, { source, sha256: sha(blobs.get(source)) }]));
+  const required = [...fixedPairs(BASELINE_RUNTIME, BASELINE_SCHEMAS), ...skills.map((source) => [source, source])].map(([source, target]) => {
+    if (canonical.get(target)?.source !== source) throw new Error(`Historical required resource is missing or not a regular blob at ${commit}: ${source}`);
+    return target;
+  });
+  return { canonical, required };
 }
 
 function readAdoption(commit, name, resources) {
@@ -162,12 +192,15 @@ function parseManifest(buffer) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema_version !== 1 || typeof parsed.source_revision !== 'string' || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(parsed.source_revision) || !parsed.files || typeof parsed.files !== 'object' || Array.isArray(parsed.files)) throw new Error('Unsupported or malformed manifest');
   const commit = resolveCommit(parsed.source_revision);
   if (commit !== parsed.source_revision) throw new Error('Manifest source revision is not a full commit ID');
-  const canonical = new Map(collectResources(commit).map((resource) => [resource.target, resource]));
+  const { canonical, required } = historicalManifest(commit);
   for (const [rel, entry] of Object.entries(parsed.files)) {
     const resource = canonical.get(rel);
     if (!resource || entry?.source !== resource.source || entry.sha256 !== resource.sha256) {
       throw new Error(`Manifest entry does not match its canonical source: ${rel}`);
     }
+  }
+  for (const rel of required) {
+    if (!Object.hasOwn(parsed.files, rel)) throw new Error(`Manifest is missing a canonical resource: ${rel}`);
   }
   return parsed;
 }
