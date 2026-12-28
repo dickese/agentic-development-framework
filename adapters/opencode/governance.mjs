@@ -220,6 +220,72 @@ export function accept(root, taskId, packet) {
   }));
 }
 
+const deliveryRecord = (root, taskId) => {
+  const record = ledger(root, taskId).read();
+  requireGate(record.status === 'done', 'POLICY_DENIED', 'Task must be accepted (status done) before delivery');
+  const attempt = record.attempts?.[record.current];
+  const worktree = attempt?.workspace?.directory;
+  requireGate(typeof worktree === 'string' && worktree, 'INVALID_ATTEMPT', taskId);
+  return { record, worktree };
+};
+
+const safeRef = (value) => typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/.test(value) &&
+  !value.includes('..') && !value.endsWith('/') && !value.startsWith('/') && !value.includes('//');
+const gitRun = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30_000 }).trim();
+
+export function deliverCommit(root, taskId, { message, paths } = {}) {
+  const { worktree } = deliveryRecord(root, taskId);
+  requireGate(typeof message === 'string' && message.trim() && !/[\r\n\0]/.test(message), 'INVALID_PACKET', 'Commit message must be nonblank single-line text');
+  if (paths !== undefined) requireGate(Array.isArray(paths) && paths.every((file) => typeof file === 'string' && file.trim() && !file.startsWith('-') && !/[\0\r\n]/.test(file)), 'INVALID_PACKET', 'Commit paths must be safe strings');
+  gitRun(worktree, 'add', ...(paths?.length ? ['--', ...paths] : ['-A']));
+  const staged = gitRun(worktree, 'diff', '--cached', '--name-only');
+  requireGate(staged.length > 0, 'POLICY_DENIED', 'no changes to commit');
+  gitRun(worktree, '-c', 'user.name=Framework Operator', '-c', 'user.email=framework@localhost', 'commit', '-m', message);
+  return { taskId, commit: gitRun(worktree, 'rev-parse', 'HEAD'), branch: gitRun(worktree, 'branch', '--show-current'), files: staged.split(/\r?\n/).filter(Boolean) };
+}
+
+export function deliverPush(root, taskId, { branch, remote = 'origin' } = {}) {
+  const { worktree } = deliveryRecord(root, taskId);
+  requireGate(safeRef(branch), 'INVALID_PACKET', 'Unsafe branch');
+  requireGate(typeof remote === 'string' && /^[A-Za-z0-9._-]+$/.test(remote), 'INVALID_PACKET', 'Unsafe remote');
+  requireGate(!gitRun(worktree, 'status', '--porcelain').length, 'POLICY_DENIED', 'Worktree must be clean before push');
+  const commit = gitRun(worktree, 'rev-parse', 'HEAD');
+  gitRun(worktree, 'push', remote, `HEAD:${branch}`);
+  return { taskId, branch, remote, commit };
+}
+
+export function buildPrArgs({ branch, base, title, body, draft } = {}) {
+  requireGate(safeRef(branch), 'INVALID_PACKET', 'Unsafe branch');
+  requireGate(safeRef(base), 'INVALID_PACKET', 'Unsafe base ref');
+  requireGate(typeof title === 'string' && title.trim() && !/[\r\n\0]/.test(title), 'INVALID_PACKET', 'PR title must be nonblank single-line text');
+  requireGate(body === undefined || typeof body === 'string', 'INVALID_PACKET', 'PR body must be text');
+  requireGate(draft === undefined || typeof draft === 'boolean', 'INVALID_PACKET', 'draft must be boolean');
+  return ['pr', 'create', '--head', branch, '--base', base, '--title', title, '--body', body ?? '', ...(draft ? ['--draft'] : [])];
+}
+
+export function deliverPr(root, taskId, packet, opts = {}) {
+  const { worktree } = deliveryRecord(root, taskId);
+  const args = buildPrArgs(packet);
+  if (opts.dryRun) return { taskId, args, dryRun: true };
+  const refs = gitRun(worktree, 'ls-remote', '--heads', 'origin', packet.branch);
+  requireGate(refs.length > 0, 'POLICY_DENIED', 'Remote branch does not exist');
+  const output = (opts.runner ?? ((argv) => execFileSync('gh', argv, { cwd: worktree, encoding: 'utf8', timeout: 30_000 })))(args);
+  const url = String(output).trim();
+  return { taskId, ...(url ? { url } : {}), args };
+}
+
+export function completionReport(root) {
+  let files = [];
+  try { files = readdirSync(path.join(root, 'execution-history', 'opencode')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const tasks = files.filter((file) => /^TASK-[0-9]+\.json$/.test(file)).sort().map((file) => {
+    const id = file.slice(0, -5); const record = ledger(root, id).read();
+    return { id, status: record.status, ...(record.attempts ? { attempts: Object.keys(record.attempts).length } : {}),
+      ...(record.acceptance?.output?.revision ? { outputRevision: record.acceptance.output.revision } : {}) };
+  });
+  const counts = {}; for (const task of tasks) counts[task.status] = (counts[task.status] ?? 0) + 1;
+  return { generated_from: 'ledger', counts, tasks };
+}
+
 export function executorPermissions(files) {
   return [...reviewPermissions, ...files.map((file) => allow('edit', file))];
 }

@@ -1,14 +1,14 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { digest, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
-import { accept, approveAttemptDrift, approveTask, snapshot, taskAuthorization, workspace } from './governance.mjs';
+import { accept, approveAttemptDrift, approveTask, completionReport, deliverCommit, deliverPr, deliverPush, snapshot, taskAuthorization, workspace } from './governance.mjs';
 import { DEFAULT_PROFILE_REF, captureUi, loadProfile, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
 import { approvePlan, dismissPlan, inspectPlanning, linkReference, observeReference, planStatus, proposePlan } from './planning.mjs';
 import { readGithubIssue } from './github-reference.mjs';
 
 // Operator-only entry point. The managed profiles have no shell or write access to the ledger.
 const DEFAULT_PLANNING_APPROVAL = 'per-task';
-const USAGE = 'validate TASK-ID | approve TASK-ID <worktree> <approval-reference> | approve-drift TASK-ID <drift-token> <approval-reference> | status TASK-ID | output TASK-ID | hash TASK-ID <evidence-path> | accept TASK-ID <packet-path> | check TASK-ID <checkId> [profileRef] | start TASK-ID [profileRef] | wait-ready TASK-ID [profileRef] | capture-ui TASK-ID [profileRef] | stop TASK-ID [profileRef] | plan-inspect <JSON-path> | plan-propose <JSON-path> | plan-status <id> | plan-approve <id> <worktree> <approval-reference> | plan-dismiss <id> <human-reference> | reference-observe <JSON-path> | reference-link <JSON-path> | reference-github <owner/repo> <issue-number>';
+const USAGE = 'validate TASK-ID | approve TASK-ID <worktree> <approval-reference> | approve-drift TASK-ID <drift-token> <approval-reference> | status TASK-ID | output TASK-ID | hash TASK-ID <evidence-path> | accept TASK-ID <packet-path> | commit TASK-ID <packet-path> | push TASK-ID <packet-path> | pr TASK-ID <packet-path> | report | check TASK-ID <checkId> [profileRef] | start TASK-ID [profileRef] | wait-ready TASK-ID [profileRef] | capture-ui TASK-ID [profileRef] | stop TASK-ID [profileRef] | plan-inspect <JSON-path> | plan-propose <JSON-path> | plan-status <id> | plan-approve <id> <worktree> <approval-reference> | plan-dismiss <id> <human-reference> | reference-observe <JSON-path> | reference-link <JSON-path> | reference-github <owner/repo> <issue-number>';
 
 function planningApproval(root) {
   let config;
@@ -30,6 +30,11 @@ const [action, taskId, argument, note] = process.argv.slice(2);
 const root = process.cwd();
 try {
   requireGate(action, 'USAGE', USAGE);
+  if (action === 'report') {
+    requireGate(!taskId, 'USAGE', 'report');
+    console.log(JSON.stringify(completionReport(root), null, 2));
+    process.exit(0);
+  }
   let store;
   const requireTask = () => {
     requireGate(taskId, 'USAGE', USAGE);
@@ -68,6 +73,9 @@ try {
     }
     case 'hash': requireTask(); result = digest(readLocal(root, argument, 2_000_000)); break;
     case 'accept': requireTask(); result = accept(root, taskId, JSON.parse(readLocal(root, argument))); break;
+    case 'commit': requireTask(); result = deliverCommit(root, taskId, readJson(root, argument)); break;
+    case 'push': requireTask(); result = deliverPush(root, taskId, readJson(root, argument)); break;
+    case 'pr': requireTask(); result = deliverPr(root, taskId, readJson(root, argument)); break;
     // Engineering capability operations below are operator-only (see engineering.mjs). Managed profiles keep
     // the no-shell boundary above/in governance.mjs; these commands run only profile-declared argv arrays.
     case 'check': {

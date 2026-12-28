@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dispatchLock, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
-import { dependencyBaseline, executorPermissions, prepare, readActions, reconcile, reviewPermissions, snapshot, taskAuthorization } from './governance.mjs';
+import { dependencyBaseline, deliverCommit, deliverPr, deliverPush, executorPermissions, prepare, readActions, reviewPermissions, snapshot, taskAuthorization } from './governance.mjs';
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost, markOverdue,
   orchestrationSnapshot, orchestratorPrompt, orchestratorRegistry, overdueAttempts,
@@ -22,7 +22,7 @@ export default {
     const reviewer = 'framework-reviewer';
     const managed = (agent) => agent === reviewer || agent === coordinator || agent === orchestrator;
     const operations = new Set(['framework_dispatch', 'framework_status', 'framework_cancel', 'framework_review', 'framework_capabilities', 'framework_recover', 'framework_engineering',
-      'framework_plan_inspect', 'framework_plan_propose', 'framework_plan_status']);
+      'framework_plan_inspect', 'framework_plan_propose', 'framework_plan_status', 'framework_deliver']);
     const canCoordinate = (agent, sessionID) => agent === orchestrator && isRegisteredOrchestrator(root, sessionID) ||
       !config.orchestrator && agent === coordinator;
     const permitted = (agent, operation) => readActions.includes(operation) ||
@@ -188,6 +188,12 @@ export default {
           findings: array(object({ kind: string, detail: string })),
           changes: array(object({ ...artifact, body: string, reason: string })), tasks: array(string),
         }, ['entry', 'basis', 'summary']) }, ({ request }) => proposePlan(root, request));
+      register(editor, 'deliver', 'Deliver an accepted Task mechanically (commit|push|pr); requires ledger status done',
+        { action: { type: 'string', enum: ['commit', 'push', 'pr'] }, taskId: string, packet: object({
+          message: string, paths: array(string), branch: string, remote: string, base: string, title: string, body: string, draft: { type: 'boolean' },
+        }, []) },
+        ({ action, taskId, packet }) => action === 'commit' ? deliverCommit(root, taskId, packet) :
+          action === 'push' ? deliverPush(root, taskId, packet) : deliverPr(root, taskId, packet));
       register(editor, 'plan_status', 'Read a persisted plan, exact revisions and current drift',
         { id: string }, ({ id }) => planStatus(root, id));
       register(editor, 'engineering', 'Run a managed engineering capability bound to the current attempt (check|start|wait-ready|capture-ui|stop); profile argv only, no free-form shell',
