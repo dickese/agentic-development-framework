@@ -37,8 +37,15 @@ test('installer previews and installs only canonical resources, preserving proje
   const manifest = JSON.parse(readFileSync(file('.opencode/framework-install.json'), 'utf8'));
   assert.match(manifest.source_revision, /^[a-f0-9]{40,64}$/);
   for (const resource of [plugin, command, 'tasks', 'execution-history/opencode',
-    'specifications/schemas/task.schema.json', 'skills/global/context-engineering/SKILL.md']) {
+    '.opencode/plugins/framework/planning.mjs', '.opencode/plugins/framework/github-reference.mjs',
+    '.opencode/plugins/framework/operator.mjs', 'specifications/schemas/task.schema.json',
+    'specifications/schemas/external-reference.schema.json', 'skills/global/context-engineering/SKILL.md']) {
     assert.ok(existsSync(file(resource)), resource);
+  }
+  for (const resource of ['.opencode/plugins/framework/planning.mjs', '.opencode/plugins/framework/github-reference.mjs',
+    'specifications/schemas/external-reference.schema.json']) {
+    assert.ok(Object.hasOwn(manifest.files, resource), `manifest owns ${resource}`);
+    assert.equal(sha(readFileSync(file(resource))), manifest.files[resource].sha256);
   }
   assert.equal(existsSync(file('.opencode/plugins/framework/install.mjs')), false);
   assert.equal(existsSync(file('templates/task.yaml')), false);
@@ -156,6 +163,39 @@ test('explicit adoption migrates only known bytes and records canonical ownershi
   assert.equal(forged.status, 1);
   assert.match(forged.stdout, /Manifest entry does not match its canonical source/);
   assert.equal(readFileSync(target.file(command), 'utf8'), unowned);
+});
+
+test('phase 2 adoption plan stays valid as resources grow and never claims unlisted new resources', (t) => {
+  const { file, run } = fixture(t);
+  const adoption = JSON.parse(readFileSync(fileURLToPath(new URL('./adoptions/photo-app-phase2.json', import.meta.url)), 'utf8'));
+  const added = ['.opencode/plugins/framework/planning.mjs', '.opencode/plugins/framework/github-reference.mjs',
+    'specifications/schemas/external-reference.schema.json'];
+  assert.equal(Object.keys(adoption).length, 43);
+  for (const rel of added) assert.equal(Object.hasOwn(adoption, rel), false, rel);
+
+  const preview = run('--adopt', 'photo-app-phase2');
+  assert.equal(preview.status, 0, preview.stderr);
+  const report = JSON.parse(preview.stdout);
+  assert.deepEqual(report.counts.files, { create: Object.keys(adoption).length + added.length });
+  assert.equal(report.adoption, 'photo-app-phase2');
+
+  // An existing unowned copy of a new resource that differs from the pinned bytes conflicts; it is not adopted.
+  mkdirSync(path.dirname(file(added[0])), { recursive: true });
+  writeFileSync(file(added[0]), 'unowned local planning module');
+  const conflict = run('--adopt', 'photo-app-phase2');
+  assert.notEqual(conflict.status, 0);
+  assert.match(conflict.stdout, /EXISTING_FILE_CONFLICT/);
+  assert.match(conflict.stdout, /differs and is not installer-owned/);
+  assert.equal(readFileSync(file(added[0]), 'utf8'), 'unowned local planning module');
+
+  // An existing identical copy is reused without being claimed when it is not in the adoption plan.
+  const canonical = fixture(t);
+  assert.equal(canonical.run('--apply').status, 0);
+  writeFileSync(file(added[0]), readFileSync(canonical.file(added[0])));
+  const identical = run();
+  assert.equal(identical.status, 0, identical.stderr);
+  assert.equal(JSON.parse(identical.stdout).counts.files.reuse, 1);
+  assert.equal(JSON.parse(identical.stdout).files.find(({ path: name }) => name === added[0]).owned_after, false);
 });
 
 test('installer preserves the previous manifest if a reused owned resource changes during apply', (t) => {

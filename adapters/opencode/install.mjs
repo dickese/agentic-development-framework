@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const MANIFEST = '.opencode/framework-install.json';
-const SCHEMA = 'specifications/schemas/task.schema.json';
-const RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs'];
+const SCHEMAS = ['specifications/schemas/task.schema.json', 'specifications/schemas/external-reference.schema.json'];
+const RUNTIME = ['index.mjs', 'artifacts.mjs', 'governance.mjs', 'allocation.mjs', 'orchestrator.mjs', 'engineering.mjs', 'operator.mjs',
+  'planning.mjs', 'github-reference.mjs'];
 const PACKAGE = ['package.json', 'package-lock.json'];
 const AGENTS = ['framework-coordinator.md', 'framework-orchestrator.md', 'framework-reviewer.md'];
 const ALWAYS = ['framework-operating-contract', 'skill-selection', 'context-engineering', 'minimal-implementation'];
@@ -76,7 +77,7 @@ function readBlobs(commit, paths) {
   return blobs;
 }
 function collectResources(commit) {
-  const output = git(['ls-tree', '-r', '-z', commit, '--', 'adapters/opencode', 'skills/global', SCHEMA], { encoding: null });
+  const output = git(['ls-tree', '-r', '-z', commit, '--', 'adapters/opencode', 'skills/global', ...SCHEMAS], { encoding: null });
   const tree = new Map();
   for (const record of output.toString('utf8').split('\0').filter(Boolean)) {
     const tab = record.indexOf('\t');
@@ -87,7 +88,7 @@ function collectResources(commit) {
   const fixed = [
     ...[...RUNTIME, ...PACKAGE].map((name) => [`adapters/opencode/${name}`, `.opencode/plugins/framework/${name}`]),
     ...AGENTS.map((name) => [`adapters/opencode/agents/${name}`, `.opencode/agents/${name}`]),
-    ['adapters/opencode/commands/framework.md', '.opencode/commands/framework.md'], [SCHEMA, SCHEMA],
+    ['adapters/opencode/commands/framework.md', '.opencode/commands/framework.md'], ...SCHEMAS.map((name) => [name, name]),
   ];
   const skills = [...tree.keys()].filter((name) => /^skills\/global\/[a-z0-9-]+\/SKILL\.md$/.test(name)).sort();
   for (const id of ALWAYS) if (!skills.includes(`skills/global/${id}/SKILL.md`)) throw fail(`Missing required always-on skill at ${commit}: ${id}`);
