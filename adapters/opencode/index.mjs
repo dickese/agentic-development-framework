@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dispatchLock, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
-import { dependencyBaseline, deliverCommit, deliverPr, deliverPush, executorPermissions, prepare, readActions, reviewPermissions, snapshot, taskAuthorization } from './governance.mjs';
+import { dependencyBaseline, deliverCommit, deliverPr, deliverPush, executorPermissions, prepare, readActions, reconcile, reviewPermissions, snapshot, taskAuthorization } from './governance.mjs';
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost, markOverdue,
   orchestrationSnapshot, orchestratorPrompt, orchestratorRegistry, overdueAttempts,
@@ -192,8 +192,8 @@ export default {
         { action: { type: 'string', enum: ['commit', 'push', 'pr'] }, taskId: string, packet: object({
           message: string, paths: array(string), branch: string, remote: string, base: string, title: string, body: string, draft: { type: 'boolean' },
         }, []) },
-        ({ action, taskId, packet }) => action === 'commit' ? deliverCommit(root, taskId, packet) :
-          action === 'push' ? deliverPush(root, taskId, packet) : deliverPr(root, taskId, packet));
+        ({ action, taskId, packet, dryRun }) => action === 'commit' ? deliverCommit(root, taskId, packet) :
+          action === 'push' ? deliverPush(root, taskId, packet) : deliverPr(root, taskId, packet, { dryRun }));
       register(editor, 'plan_status', 'Read a persisted plan, exact revisions and current drift',
         { id: string }, ({ id }) => planStatus(root, id));
       register(editor, 'engineering', 'Run a managed engineering capability bound to the current attempt (check|start|wait-ready|capture-ui|stop); profile argv only, no free-form shell',

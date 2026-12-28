@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -220,37 +220,66 @@ export function accept(root, taskId, packet) {
   }));
 }
 
+const gitRun = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30_000 }).trim();
 const deliveryRecord = (root, taskId) => {
   const record = ledger(root, taskId).read();
   requireGate(record.status === 'done', 'POLICY_DENIED', 'Task must be accepted (status done) before delivery');
   const attempt = record.attempts?.[record.current];
   const worktree = attempt?.workspace?.directory;
   requireGate(typeof worktree === 'string' && worktree, 'INVALID_ATTEMPT', taskId);
-  return { record, worktree };
+  requireGate(!record.activeAttempt && !['reserved', 'running', 'unknown'].includes(attempt.status), 'POLICY_DENIED', 'An attempt is active');
+  const registered = realpathSync.native(worktree);
+  requireGate(realpathSync.native(gitRun(registered, 'rev-parse', '--show-toplevel')) === registered,
+    'WORKSPACE_CONFLICT', 'Registered worktree path mismatch');
+  gitRun(registered, 'rev-parse', '--git-dir');
+  const accepted = record.acceptance?.output;
+  requireGate(accepted?.revision && Array.isArray(accepted.files) && accepted.files.length > 0 &&
+    accepted.revision === digest(JSON.stringify([attempt.workspace.commit, accepted.files])),
+    'POLICY_DENIED', 'Accepted output revision is missing or invalid');
+  const base = gitRun(registered, 'rev-parse', '--verify', `${attempt.workspace.commit}^{commit}`);
+  requireGate(spawnSync('git', ['merge-base', '--is-ancestor', base, 'HEAD'], { cwd: registered }).status === 0,
+    'POLICY_DENIED', 'Accepted base commit is not an ancestor of HEAD');
+  const currentFiles = accepted.files.map(({ file }) => ({ file, hash: digest(readLocal(registered, file, 2_000_000)) }));
+  requireGate(JSON.stringify(currentFiles) === JSON.stringify(accepted.files), 'POLICY_DENIED', 'Accepted output content changed');
+  if (!record.delivery?.commit) {
+    const changed = [...new Set([...gitRun(registered, 'diff', '--name-only', '--no-renames', '-z', 'HEAD', '--').split('\0'),
+      ...gitRun(registered, 'ls-files', '--others', '--exclude-standard', '-z').split('\0')].filter(Boolean))].sort();
+    requireGate(JSON.stringify(changed) === JSON.stringify(accepted.files.map(({ file }) => file).sort()), 'POLICY_DENIED', 'Worktree no longer matches accepted output');
+  }
+  return { record, attempt, worktree: registered };
 };
 
 const safeRef = (value) => typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/.test(value) &&
-  !value.includes('..') && !value.endsWith('/') && !value.startsWith('/') && !value.includes('//');
-const gitRun = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30_000 }).trim();
+  !value.includes('..') && !value.endsWith('/') && !value.startsWith('/') && !value.includes('//') && !value.endsWith('.lock') && !value.endsWith('.') && !value.split('/').some((part) => part.startsWith('.'));
+const validRef = (cwd, value) => safeRef(value) && spawnSync('git', ['check-ref-format', `refs/heads/${value}`], { cwd, encoding: 'utf8' }).status === 0;
 
 export function deliverCommit(root, taskId, { message, paths } = {}) {
   const { worktree } = deliveryRecord(root, taskId);
   requireGate(typeof message === 'string' && message.trim() && !/[\r\n\0]/.test(message), 'INVALID_PACKET', 'Commit message must be nonblank single-line text');
-  if (paths !== undefined) requireGate(Array.isArray(paths) && paths.every((file) => typeof file === 'string' && file.trim() && !file.startsWith('-') && !/[\0\r\n]/.test(file)), 'INVALID_PACKET', 'Commit paths must be safe strings');
-  gitRun(worktree, 'add', ...(paths?.length ? ['--', ...paths] : ['-A']));
-  const staged = gitRun(worktree, 'diff', '--cached', '--name-only');
-  requireGate(staged.length > 0, 'POLICY_DENIED', 'no changes to commit');
+  if (paths !== undefined) requireGate(Array.isArray(paths) && paths.length > 0 && paths.every((file) => typeof file === 'string' && file.trim() && !/^(?:[a-zA-Z]:|[\\/])/.test(file) && !file.includes('\\\\') && !file.split('/').includes('..') && !/[\\0\\r\\n*?\\[\\]]/.test(file) && !file.startsWith(':')), 'INVALID_PACKET', 'Commit paths must be literal relative paths');
+  const selected = paths === undefined ? null : new Set(paths);
+  const stagedBefore = new Set(gitRun(worktree, 'diff', '--cached', '--name-only').split(/\\r?\\n/).filter(Boolean));
+  requireGate(!selected || [...stagedBefore].every((file) => selected.has(file)), 'POLICY_DENIED', 'Unexpected pre-staged files outside paths');
+  const dirty = new Set([...gitRun(worktree, 'status', '--porcelain', '-uall').split(/\\r?\\n/).filter(Boolean).map((line) => line.slice(3).replace(/^.* -> /, ''))]);
+  gitRun(worktree, 'add', ...(selected ? ['--', ...selected] : ['-A']));
+  const staged = new Set(gitRun(worktree, 'diff', '--cached', '--name-only').split(/\\r?\\n/).filter(Boolean));
+  requireGate(staged.size > 0, 'POLICY_DENIED', 'no changes to commit');
+  requireGate([...staged].every((file) => !selected || selected.has(file)) && (selected || JSON.stringify([...staged].sort()) === JSON.stringify([...dirty].sort())), 'POLICY_DENIED', 'Staged files differ from expected delivery set');
   gitRun(worktree, '-c', 'user.name=Framework Operator', '-c', 'user.email=framework@localhost', 'commit', '-m', message);
-  return { taskId, commit: gitRun(worktree, 'rev-parse', 'HEAD'), branch: gitRun(worktree, 'branch', '--show-current'), files: staged.split(/\r?\n/).filter(Boolean) };
+  const commit = gitRun(worktree, 'rev-parse', 'HEAD'); const branch = gitRun(worktree, 'branch', '--show-current');
+  ledger(root, taskId).update((record) => { record.delivery = { commit, branch: null, remote: null, state: 'committed' }; return record.delivery; });
+  return { taskId, commit, branch, files: [...staged] };
 }
 
 export function deliverPush(root, taskId, { branch, remote = 'origin' } = {}) {
-  const { worktree } = deliveryRecord(root, taskId);
-  requireGate(safeRef(branch), 'INVALID_PACKET', 'Unsafe branch');
-  requireGate(typeof remote === 'string' && /^[A-Za-z0-9._-]+$/.test(remote), 'INVALID_PACKET', 'Unsafe remote');
+  const { worktree, record } = deliveryRecord(root, taskId);
+  requireGate(validRef(worktree, branch), 'INVALID_PACKET', 'Unsafe branch');
+  requireGate(typeof remote === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(remote) && gitRun(worktree, 'remote').split(/\\r?\\n/).includes(remote), 'INVALID_PACKET', 'Unsafe or unknown remote');
+  requireGate(record.delivery?.commit && gitRun(worktree, 'rev-parse', 'HEAD') === record.delivery.commit, 'POLICY_DENIED', 'HEAD differs from delivered commit');
   requireGate(!gitRun(worktree, 'status', '--porcelain').length, 'POLICY_DENIED', 'Worktree must be clean before push');
-  const commit = gitRun(worktree, 'rev-parse', 'HEAD');
-  gitRun(worktree, 'push', remote, `HEAD:${branch}`);
+  const commit = record.delivery.commit;
+  gitRun(worktree, 'push', remote, `HEAD:refs/heads/${branch}`);
+  ledger(root, taskId).update((r) => { r.delivery = { ...r.delivery, branch, remote, state: 'pushed' }; return r.delivery; });
   return { taskId, branch, remote, commit };
 }
 
@@ -266,9 +295,13 @@ export function buildPrArgs({ branch, base, title, body, draft } = {}) {
 export function deliverPr(root, taskId, packet, opts = {}) {
   const { worktree } = deliveryRecord(root, taskId);
   const args = buildPrArgs(packet);
+  const delivery = ledger(root, taskId).read().delivery;
+  requireGate(delivery?.commit, 'POLICY_DENIED', 'A committed delivery is required');
   if (opts.dryRun) return { taskId, args, dryRun: true };
-  const refs = gitRun(worktree, 'ls-remote', '--heads', 'origin', packet.branch);
-  requireGate(refs.length > 0, 'POLICY_DENIED', 'Remote branch does not exist');
+  requireGate(delivery.branch === packet.branch && delivery.remote, 'POLICY_DENIED', 'A pushed delivery is required');
+  requireGate(gitRun(worktree, 'rev-parse', 'HEAD') === delivery.commit, 'POLICY_DENIED', 'HEAD differs from delivered commit');
+  const refs = gitRun(worktree, 'ls-remote', delivery.remote, `refs/heads/${packet.branch}`);
+  requireGate(refs.split(/\s+/)[0] === delivery.commit, 'POLICY_DENIED', 'Remote branch does not match delivered commit');
   const output = (opts.runner ?? ((argv) => execFileSync('gh', argv, { cwd: worktree, encoding: 'utf8', timeout: 30_000 })))(args);
   const url = String(output).trim();
   return { taskId, ...(url ? { url } : {}), args };

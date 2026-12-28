@@ -31,7 +31,7 @@ Framework Core defines runtime-neutral policies, reusable workflows, and canonic
 
 ## Git and workspace lifecycle
 
-Git delivery is task- and feature-aware: a verified/reviewed task receives a coherent commit, parallel task branches integrate serially into a feature branch, and a feature-level PR is the default merge boundary. Merge eligibility is risk-based.
+Git delivery is task- and feature-aware: a verified/reviewed task receives a coherent commit, parallel task branches integrate serially into a feature branch, and a feature-level PR is the default merge boundary. Merge eligibility is risk-based. Mechanical delivery revalidates the accepted file hashes against the registered worktree before commit and requires the accepted base commit to remain an ancestor of HEAD. After commit, the ledger records the exact delivery commit; push and PR operations are bound to that SHA, and PR creation verifies the remote branch SHA. A PR dry-run still requires accepted status and a recorded commit, but skips remote/network checks.
 
 Managed Git worktrees have an explicit lifecycle. The orchestrator owns registration, integration coordination, cleanup eligibility, and removal. Dirty, active, unmerged, persistent, or ambiguous worktrees are retained rather than force-removed.
 

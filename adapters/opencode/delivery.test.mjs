@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { ledger } from './artifacts.mjs';
+import { digest, ledger } from './artifacts.mjs';
 import { buildPrArgs, completionReport, deliverCommit, deliverPr, deliverPush } from './governance.mjs';
 
 function fixture(t, status = 'done') {
@@ -19,7 +19,10 @@ function fixture(t, status = 'done') {
   execFileSync('git', ['remote', 'add', 'origin', remote], { cwd: worktree });
   writeFileSync(path.join(worktree, 'change.txt'), 'delivered\n');
   const id = 'TASK-001'; const store = ledger(root, id);
-  store.update((r) => { r.status = status; r.current = 'one'; r.attempts.one = { workspace: { directory: worktree } }; });
+  const files = [{ file: 'change.txt', hash: digest('delivered\n') }];
+  const base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim();
+  store.update((r) => { r.status = status; r.current = 'one'; r.attempts.one = { status: 'succeeded', workspace: { directory: worktree, commit: base } };
+    r.acceptance = { output: { files, revision: digest(JSON.stringify([base, files])) } }; });
   return { root, worktree, remote, id };
 }
 
@@ -43,8 +46,9 @@ test('push enforces safe branch and a clean tree, then publishes to bare remote'
 test('PR args are argv-safe, dry-run avoids remote access, and runner is injectable', (t) => {
   const f = fixture(t); const packet = { branch: 'delivery-test', base: 'main', title: 'A delivery', body: 'Details', draft: true };
   assert.deepEqual(buildPrArgs(packet), ['pr', 'create', '--head', 'delivery-test', '--base', 'main', '--title', 'A delivery', '--body', 'Details', '--draft']);
+  deliverCommit(f.root, f.id, { message: 'publish PR branch' });
   assert.deepEqual(deliverPr(f.root, f.id, packet, { dryRun: true }).args, buildPrArgs(packet));
-  deliverCommit(f.root, f.id, { message: 'publish PR branch' }); deliverPush(f.root, f.id, { branch: 'delivery-test' });
+  deliverPush(f.root, f.id, { branch: 'delivery-test' });
   const seen = []; const result = deliverPr(f.root, f.id, packet, { runner: (args) => { seen.push(args); return 'https://example.invalid/pr/1'; } });
   assert.equal(result.url, 'https://example.invalid/pr/1'); assert.deepEqual(seen[0], buildPrArgs(packet));
   const pending = fixture(t, 'review'); assert.throws(() => deliverPr(pending.root, pending.id, packet, { dryRun: true }), /done/i);
