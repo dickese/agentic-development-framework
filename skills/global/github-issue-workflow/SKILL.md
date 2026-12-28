@@ -3,6 +3,7 @@ id: github-issue-workflow
 version: 1.0.0
 category: workflow
 purpose: Intake, classify, connect, and synchronize GitHub Issues with approved framework artifacts, tasks, pull requests, and delivery state.
+description: "Intake, classify, connect, and synchronize GitHub Issues with approved framework artifacts, tasks, pull requests, and delivery state."
 triggers: [github-issue-mentioned, issue-driven-work, create-or-update-github-issue, issue-status-synchronization]
 exclusions: [discussion-without-issue-action, git-delivery-without-issue-reference]
 prerequisites: [skill:framework-artifact-authoring, condition:github-tool-available-when-writing]
@@ -11,7 +12,9 @@ conflicts: []
 context:
   priority: conditional
   estimated_tokens: 1800
-sources: []
+sources:
+  - framework: specifications/architecture/github-issue-integration.md
+    concepts: [github-issue-integration, issue-intake, issue-lifecycle-synchronization]
 ---
 
 # GitHub Issue Workflow

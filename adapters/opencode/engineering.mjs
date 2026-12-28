@@ -233,6 +233,11 @@ function resolveSourceCommit(worktree) {
   }
 }
 
+export function resolveNodeExecutable(executable = process.execPath, platform = process.platform) {
+  const executableName = (platform === 'win32' ? path.win32 : path.posix).basename(executable).toLowerCase();
+  return executableName === 'node' || executableName === 'node.exe' ? executable : 'node';
+}
+
 const relPosix = (root, absolute) => path.relative(root, absolute).split(path.sep).join('/');
 
 function evidencePath(root, ...segments) {
@@ -522,7 +527,7 @@ export async function captureUi({ root, profile, profileRef, taskId } = {}) {
   const { result, run } = await runScriptOperation({
     root, profile: prof, taskIdOverride: taskId, capabilityId: 'browser.ui.verify', providerId: 'browser.ui.verify',
     operation: 'capture_screenshot', commandRef: 'capture',
-    argv: [process.execPath, scriptAbs, baseUrl, outDir, width, height],
+    argv: [resolveNodeExecutable(), scriptAbs, baseUrl, outDir, width, height],
     cwd: worktree, envExtra: { ...(prof.env ?? {}), ...(capture.env ?? {}) },
     timeoutMs, parameters, correlationId: ctx.result.correlation_id,
   });

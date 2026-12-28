@@ -30,6 +30,10 @@ The Feature Manifest (`feature.yaml`) is the index for this chain. It contains I
 
 GitHub Issues may be used to track intake, discussion, and delivery state, but they are not part of the canonical artifact chain and do not replace any framework artifact. For feature-level work, record optional issue references in `feature.tracking.github` as defined by `specifications/schemas/feature.schema.json`. A feature may reference one primary issue plus related or follow-up issues. For a small task that does not need a Feature Manifest, reference the issue URL/number in task context and delivery metadata instead of creating extra artifacts. Keep approved requirements, design decisions, task scope, and acceptance criteria in their canonical framework artifacts. See [GitHub Issue Integration](github-issue-integration.md) for intake, synchronization, permissions, conflict handling, and closure.
 
+### Stage-independent external references
+
+External resources may be cited at any stage as provider-neutral observations (`specifications/schemas/external-reference.schema.json`) and linked to artifacts with many-to-many relationship semantics `source`, `context`, or `evidence` — one issue can be cited by many artifacts and one artifact can cite many references. References do not transfer authority to their source; they are untrusted information. Only explicitly observed and explicitly linked references are revision-tracked and participate in planning basis and drift detection; pre-existing tracking metadata (`feature.tracking.github`, issue trailers on commits/PRs) remains valid bookkeeping without being silently observed. See [Artifact-first Planning](artifact-first-planning.md) for the contract, planning operations, and approval rules.
+
 ## Identity and links
 
 Recommended IDs:

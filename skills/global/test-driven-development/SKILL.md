@@ -3,6 +3,7 @@ id: test-driven-development
 version: 1.0.0
 category: implementation
 purpose: Apply a proportionate red-green-refactor feedback loop to behavior changes.
+description: "Apply a proportionate red-green-refactor loop to behavior changes where a meaningful test can be written; skip for docs-only or pure visual changes."
 triggers: [new-behavior, bug-fix, refactor-with-behavior-risk, testable-logic]
 exclusions: [docs-only, copy-only, pure-visual-adjustment-with-no-testable-logic, generated-artifact-only]
 prerequisites: [condition:approved-task, skill:codebase-understanding]

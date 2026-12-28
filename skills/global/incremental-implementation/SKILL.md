@@ -3,6 +3,7 @@ id: incremental-implementation
 version: 1.0.0
 category: implementation
 purpose: Deliver approved changes in coherent, reviewable slices while preserving task scope and continuous verification.
+description: "Deliver approved code changes in coherent, reviewable, continuously verified slices while preserving task scope."
 triggers: [approved-implementation-task, multi-step-code-change]
 exclusions: [discussion-only, research-only, docs-only]
 prerequisites: [condition:approved-task, skill:codebase-understanding]

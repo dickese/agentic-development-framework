@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import { digest } from './artifacts.mjs';
-import { PROVIDERS, captureUi, loadProfile, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
+import { PROVIDERS, captureUi, loadProfile, resolveNodeExecutable, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
 import { executorPermissions, reviewPermissions } from './governance.mjs';
 
 const NODE = process.execPath;
@@ -126,6 +126,13 @@ test('startApp records runtime state and stopApp kills the pid and clears it', a
   assert.equal(existsSync(runtimeFile), false);
   assert.throws(() => process.kill(pid, 0));
   pid = undefined;
+});
+
+test('captureUi uses PATH Node in an embedded runtime but preserves standalone Node', () => {
+  assert.equal(resolveNodeExecutable('C:\\\\runtime\\\\opencode.exe', 'win32'), 'node');
+  assert.equal(resolveNodeExecutable('C:\\\\nodejs\\\\node.exe', 'win32'), 'C:\\\\nodejs\\\\node.exe');
+  assert.equal(resolveNodeExecutable('/usr/bin/opencode', 'linux'), 'node');
+  assert.equal(resolveNodeExecutable('/usr/local/bin/node', 'linux'), '/usr/local/bin/node');
 });
 
 test('captureUi collects screenshot and report artifacts with matching hashes', async (t) => {

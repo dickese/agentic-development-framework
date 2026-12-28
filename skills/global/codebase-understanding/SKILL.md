@@ -3,6 +3,7 @@ id: codebase-understanding
 version: 1.0.0
 category: implementation
 purpose: Build a targeted, evidence-backed understanding of relevant code structure and change impact before implementation.
+description: "Build evidence-backed understanding of unfamiliar or cross-module code structure, project conventions, dependency paths, and change impact before implementation."
 triggers: [unfamiliar-codebase, first-framework-adoption, new-project-onboarding, cross-module-change, unclear-call-path, impact-analysis]
 exclusions: [trivial-local-change-with-known-implementation]
 prerequisites: [condition:approved-task]

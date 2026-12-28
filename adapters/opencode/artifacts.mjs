@@ -28,9 +28,10 @@ export function readLocal(root, name, maxBytes = 64_000) {
   return readFileSync(actual, 'utf8');
 }
 
-export function taskPackage(root, id) {
+export function taskPackage(root, id, proposed = new Map()) {
   requireGate(/^TASK-[0-9]+$/.test(id), 'INVALID_TASK', id);
-  const source = readLocal(root, `tasks/${id}.yaml`);
+  const read = (name) => proposed.get(name) ?? readLocal(root, name);
+  const source = read(`tasks/${id}.yaml`);
   const document = parse(source);
   const schema = JSON.parse(readLocal(root, 'specifications/schemas/task.schema.json'));
   const validate = new Ajv().compile(schema);
@@ -48,7 +49,7 @@ export function taskPackage(root, id) {
   }
   const contents = [...references].map((name) => {
     try {
-      return { name, body: readLocal(root, name) };
+      return { name, body: read(name) };
     } catch (error) {
       throw new Error(`CONTEXT_MISSING: ${name}`, { cause: error });
     }
@@ -77,12 +78,21 @@ export function withLock(lock, operation) {
 export function ledger(root, id) {
   requireGate(/^TASK-[0-9]+$/.test(id), 'INVALID_TASK', id);
   const file = path.join(root, 'execution-history', 'opencode', `${id}.json`);
+  return jsonLedger(file, () => ({ task_id: id, attempts: {}, status: 'draft' }), (record) => ({
+    status: record.status, current: record.current ?? null, approval: record.approval?.revision ?? null,
+  }));
+}
+
+export const dispatchLock = (root, operation) =>
+  withLock(path.join(root, 'execution-history', 'opencode', 'dispatch.lock'), operation);
+
+export function jsonLedger(file, initial, transition) {
   function read() {
     try {
       return JSON.parse(readFileSync(file, 'utf8'));
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      return { task_id: id, attempts: {}, status: 'draft' };
+      return initial();
     }
   }
   return {
@@ -92,10 +102,10 @@ export function ledger(root, id) {
         const temp = `${file}.${randomUUID()}.tmp`;
         try {
           const record = read();
-          const before = { status: record.status, current: record.current ?? null, approval: record.approval?.revision ?? null };
+          const before = transition?.(record);
           const result = operation(record);
-          const after = { status: record.status, current: record.current ?? null, approval: record.approval?.revision ?? null };
-          if (before.status !== after.status || before.current !== after.current || before.approval !== after.approval) {
+          const after = transition?.(record);
+          if (transition && JSON.stringify(before) !== JSON.stringify(after)) {
             (record.transitions ??= []).push({ at: new Date().toISOString(), before, after });
           }
           writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx', flush: true });

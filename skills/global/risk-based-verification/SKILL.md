@@ -3,6 +3,7 @@ id: risk-based-verification
 version: 1.0.0
 category: quality
 purpose: Choose verification proportional to potential impact, uncertainty, blast radius, and reversibility.
+description: "Choose verification proportional to impact, uncertainty, blast radius, and reversibility, and record evidence and residual risk."
 triggers: [task-verification, acceptance-review]
 exclusions: []
 prerequisites: [condition:approved-task]

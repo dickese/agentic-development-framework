@@ -3,6 +3,7 @@ id: api-interface-design
 version: 1.0.0
 category: planning
 purpose: Define stable, explicit interfaces and API contracts that minimize coupling between modules and consumers.
+description: "Define stable API and module interface contracts that minimize coupling between providers and consumers."
 triggers: [new-api, api-change, module-boundary-change, service-integration]
 exclusions: [internal-local-change-with-no-interface-impact]
 prerequisites: [condition:approved-solution]

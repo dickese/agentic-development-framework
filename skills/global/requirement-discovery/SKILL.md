@@ -3,6 +3,7 @@ id: requirement-discovery
 version: 1.0.0
 category: discovery
 purpose: Clarify user outcomes, constraints, and observable acceptance without prematurely prescribing implementation.
+description: "Clarify ambiguous user outcomes, constraints, and observable acceptance criteria without prematurely prescribing implementation."
 triggers: [ambiguous-requirement, unclear-user-outcome, missing-acceptance-criteria]
 exclusions: [fully-specified-small-change]
 prerequisites: []

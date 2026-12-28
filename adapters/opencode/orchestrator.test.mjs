@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { digest, ledger, taskPackage } from './artifacts.mjs';
+import { recordProtectedVerificationPaths, recordVerificationDefinition } from './verification-integrity.mjs';
 import { accept, prepare, reconcile } from './governance.mjs';
 import { selectProfile } from './allocation.mjs';
 import { buildOrchestratorContext, isRegisteredOrchestrator, markOrchestratorLost,
   markOverdue, nextRetryKey, orchestrationSnapshot, overdueAttempts,
-  registerOrchestratorSession, runAttemptEngineering } from './orchestrator.mjs';
+  registerOrchestratorSession, runAttemptEngineering, selectAdvanceAction } from './orchestrator.mjs';
 
 const PROFILES = [
   { id: 'agent-build', agent: 'agent-build', model: { providerID: '9router', id: 'agent-build' }, roles: ['implementation'], capabilities: ['test', 'tools.edit'] },
@@ -112,6 +113,68 @@ test('scheduling snapshot, retry keys, and overdue reconciliation never infer su
     parentID: 'ses_p', profiles: f.profiles }).attempt.id, attempt.id);
 });
 
+test('snapshot derives managed next actions from persisted dependency and attempt state', (t) => {
+  const f = fixture(t);
+  f.approve();
+  assert.equal(orchestrationSnapshot(f.root).tasks[0].next_action, 'dispatch');
+  f.task.dependencies = [{ task_id: 'TASK-999', relation: 'blocks' }];
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  const blocked = orchestrationSnapshot(f.root).tasks[0];
+  assert.equal(blocked.dispatchable, false);
+  assert.equal(blocked.next_action, 'blocked');
+
+  f.task.dependencies = [];
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  f.approve();
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', directory: f.directory, parentID: 'ses_p', profiles: f.profiles });
+  f.store.update((r) => { r.attempts.one.status = 'unknown'; });
+  const unknown = orchestrationSnapshot(f.root).tasks[0];
+  assert.equal(unknown.next_action, 'reconcile-unknown');
+  assert.equal(unknown.dispatchable, false);
+  f.store.update((r) => { r.attempts.one.status = 'running'; r.status = 'in_progress'; });
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  const rebuilt = buildOrchestratorContext(f.root);
+  assert.equal(rebuilt.snapshot.tasks[0].next_action, 'verify-review');
+  assert.equal(rebuilt.context.tasks[0].next_action, 'verify-review');
+  assert.equal(rebuilt.snapshot.tasks[0].dispatchable, false);
+  assert.deepEqual(rebuilt.snapshot.automatic_ready, []);
+});
+
+test('advance selector persists deterministic dispatch key across rediscovery and restart', (t) => {
+  const f = fixture(t);
+  f.approve();
+  const first = selectAdvanceAction(f.root);
+  assert.equal(first.action, 'dispatch');
+  assert.deepEqual(selectAdvanceAction(f.root), first);
+  const { attempt } = prepare(f.root, { taskId: first.taskId, key: first.key, directory: f.directory, parentID: 'ses_p', profiles: f.profiles });
+  f.store.update((r) => { r.attempts[first.key].status = 'running'; r.status = 'in_progress'; });
+  // A fresh selection after the dispatch boundary follows the persisted attempt, not a new key.
+  const resumed = selectAdvanceAction(f.root);
+  assert.equal(resumed.key, attempt.key);
+  assert.equal(resumed.action, 'wait-for-attempt');
+});
+
+test('review hints require current approval and failures preserve legacy manual readiness', (t) => {
+  const f = fixture(t);
+  f.approve();
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', directory: f.directory, parentID: 'ses_p', profiles: f.profiles });
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  f.task.title = 'Changed after execution';
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  const staleReview = orchestrationSnapshot(f.root).tasks[0];
+  assert.equal(staleReview.next_action, 'review-stale-or-unapproved');
+  assert.equal(staleReview.dispatchable, false);
+
+  const failed = fixture(t);
+  failed.approve();
+  const prepared = prepare(failed.root, { taskId: 'TASK-001', key: 'one', directory: failed.directory, parentID: 'ses_p', profiles: failed.profiles });
+  reconcile(failed.root, 'TASK-001', 'one', { id: prepared.attempt.sessionID, outcome: 'failed' });
+  const failedTask = orchestrationSnapshot(failed.root).tasks[0];
+  assert.equal(failedTask.dispatchable, true);
+  assert.equal(failedTask.next_action, 'awaiting-disposition');
+  assert.deepEqual(orchestrationSnapshot(failed.root).automatic_ready, []);
+});
+
 test('orchestrator context reconstruction is identical after simulated session loss', (t) => {
   const f = fixture(t);
   f.approve();
@@ -124,6 +187,48 @@ test('orchestrator context reconstruction is identical after simulated session l
   assert.equal(after.context_hash, before.context_hash);
   registerOrchestratorSession(f.root, { sessionID: 'ses_orch2', agent: 'framework-orchestrator', context_hash: after.context_hash });
   assert.equal(isRegisteredOrchestrator(f.root, 'ses_orch2'), true);
+});
+
+test('engineering integrity rejects profile/protected tampering and records trusted digests', async (t) => {
+  const f = fixture(t);
+  f.task.verification.required = ['probe'];
+  writeFileSync(path.join(f.root, 'tasks/TASK-001.yaml'), JSON.stringify({ schema_version: '1.0', task: f.task }));
+  f.approve();
+  writeFileSync(path.join(f.directory, 'verification.test.js'), 'baseline\\n');
+  execFileSync('git', ['-C', f.directory, 'add', 'verification.test.js']);
+  execFileSync('git', ['-C', f.directory, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'protected baseline']);
+  const baseCommit = execFileSync('git', ['-C', f.directory, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const profileRef = 'cap.profile.json';
+  const profile = { checks: { probe: { command: process.execPath, args: ['-e', 'process.exit(0)'], timeout_ms: 30_000 } } };
+  writeFileSync(path.join(f.root, profileRef), JSON.stringify(profile));
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', directory: f.directory, parentID: 'ses_p', profiles: f.profiles,
+    engineeringProfile: profileRef });
+  f.store.update((r) => { r.attempts.one.workspace.commit = baseCommit; });
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  const approvedDefinition = recordVerificationDefinition(f.task, profile);
+  const protectedSnapshot = recordProtectedVerificationPaths(f.directory, baseCommit, ['verification.test.js']);
+  f.store.update((r) => { r.attempts.one.verificationIntegrity = { approvedDefinition, protectedSnapshot }; });
+  const input = { taskId: 'TASK-001', key: 'one', operation: 'check', checkId: 'probe', profileRef };
+  const evidenceDir = path.join(f.root, 'execution-history/opencode/TASK-001/operations');
+  const before = () => {
+    try { return readdirSync(evidenceDir).length; } catch { return 0; }
+  };
+  const evidenceBefore = before();
+  writeFileSync(path.join(f.root, profileRef), JSON.stringify({ ...profile,
+    checks: { probe: { ...profile.checks.probe, args: ['-e', 'process.exit(7)'] } } }));
+  await assert.rejects(runAttemptEngineering(f.root, input), /VERIFICATION_INTEGRITY/);
+  assert.equal(before(), evidenceBefore, 'tampered configured command must not create operation evidence');
+  writeFileSync(path.join(f.root, profileRef), JSON.stringify(profile));
+  writeFileSync(path.join(f.directory, 'verification.test.js'), 'tampered\\n');
+  await assert.rejects(runAttemptEngineering(f.root, input), /VERIFICATION_INTEGRITY.*verification\.test\.js/);
+  assert.equal(before(), evidenceBefore, 'tampered protected file must not create operation evidence');
+  writeFileSync(path.join(f.directory, 'verification.test.js'), 'baseline\\n');
+  const { binding, operation } = await runAttemptEngineering(f.root, input);
+  assert.equal(operation.status, 'succeeded');
+  assert.equal(operation.domain_ok, true);
+  assert.equal(binding.verification_integrity.definition_digest, approvedDefinition.digest);
+  assert.equal(binding.verification_integrity.protected_digest, protectedSnapshot.digest);
+  assert.equal(readdirSync(evidenceDir).filter((name) => name.endsWith('.json')).length, 1);
 });
 
 test('engineering runs bound to the current attempt with ledger provenance', async (t) => {

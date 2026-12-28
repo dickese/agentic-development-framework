@@ -3,6 +3,7 @@ id: task-planning
 version: 1.1.0
 category: planning
 purpose: Convert a human-approved feature design into an adaptive, dependency-aware task graph with traceable source artifacts.
+description: "Convert a human-approved solution into an adaptive, dependency-aware framework task graph with independently acceptable deliverables."
 triggers: [approved-solution-needs-task-graph]
 exclusions: [planning-not-requested]
 prerequisites: [skill:solution-design]

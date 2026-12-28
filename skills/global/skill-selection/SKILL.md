@@ -3,6 +3,7 @@ id: skill-selection
 version: 1.0.0
 category: core
 purpose: Select and compose the smallest sufficient set of canonical skills for the current task phase.
+description: "Select and compose the smallest sufficient set of canonical framework skills for the current task phase, resolving dependencies, conflicts, and tool availability."
 triggers: [all-framework-managed-work]
 exclusions: []
 prerequisites: [skill:framework-operating-contract]
@@ -13,6 +14,7 @@ context:
   estimated_tokens: 1000
 sources:
   - framework: specifications/architecture/skill-selection.md
+    concepts: [skill-selection, context-budget, conflict-resolution]
 ---
 
 # Skill Selection

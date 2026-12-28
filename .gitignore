@@ -1,0 +1,7 @@
+/.opencode/plugins/framework/
+/.opencode/framework-install.json
+/.opencode/agents/framework-coordinator.md
+/.opencode/agents/framework-orchestrator.md
+/.opencode/agents/framework-reviewer.md
+/.opencode/commands/framework.md
+/execution-history/

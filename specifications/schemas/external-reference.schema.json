@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dickese/agentic-development-framework/specifications/schemas/external-reference.schema.json",
+  "title": "External Reference Observation",
+  "description": "One flat, provider-neutral observation of an external resource (GitHub Issue, web page, release, discussion, ...). The observation is evidence about an external source; it never transfers authority to that source. Core validates the URL and retrieval time with runtime parsing in addition to this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["provider", "resource_type", "external_id", "url", "snapshot", "retrieved_at"],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "description": "Provider identity of the source system, for example github.com. Together with resource_type, source and external_id it forms the stable reference identity.",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "source": {
+      "type": "string",
+      "description": "Optional repository/source identity inside the provider, for example a repository node ID, owner/repository name, or site identifier. Must not contain whitespace. Absent when the provider has no meaningful container identity.",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\s]+$"
+    },
+    "resource_type": {
+      "type": "string",
+      "description": "Kind of external resource observed, for example issue, pull_request, discussion, release, commit, page.",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "external_id": {
+      "type": "string",
+      "description": "Stable provider-issued identifier of the resource, for example an issue node ID or numeric issue ID. Must not contain whitespace.",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\s]+$"
+    },
+    "url": {
+      "type": "string",
+      "description": "Canonical absolute HTTP(S) URL of the observed resource, without embedded credentials. Core re-parses it and rejects non-HTTP(S) schemes and credentials.",
+      "minLength": 1,
+      "maxLength": 2048,
+      "pattern": "^https?://[^\\s]+$"
+    },
+    "snapshot": {
+      "type": "string",
+      "description": "Observed revision/snapshot identity of the resource content at retrieval time (server revision token, ETag, updated-at stamp, or equivalent change-detection token). Must not contain whitespace.",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^[^\\s]+$"
+    },
+    "retrieved_at": {
+      "type": "string",
+      "description": "RFC 3339 / ISO 8601 UTC timestamp of the observation. Core parses it with Date.parse and rejects unparseable values.",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "content_hash": {
+      "type": "string",
+      "description": "Optional sha256 content hash of the observed payload, 64 lowercase hexadecimal characters. Used with snapshot to detect content change.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "excerpt": {
+      "type": "string",
+      "description": "Optional bounded human-readable excerpt of the observed content, truncated by the reader to at most 16000 characters. Evidence of what was read; not an authoritative artifact body.",
+      "minLength": 1,
+      "maxLength": 16000,
+      "pattern": "\\S"
+    }
+  }
+}

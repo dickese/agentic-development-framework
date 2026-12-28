@@ -3,6 +3,7 @@ id: visual-verification
 version: 1.0.0
 category: quality
 purpose: Verify changed user interfaces against approved visual and interaction acceptance criteria.
+description: "Verify changed user interfaces against approved visual and interaction acceptance criteria with visual evidence."
 triggers: [ui-changed, visual-acceptance-criteria, visual-regression-review]
 exclusions: [backend-only, no-visible-ui-change]
 prerequisites: [condition:approved-task]

@@ -27,7 +27,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^TASK-[0-9]+$"
         },
         "title": {
           "type": "string",
@@ -50,6 +50,7 @@
           ]
         },
         "status": {
+          "description": "Authoring status. OpenCode records managed approvals, attempts and acceptance separately in its ledger.",
           "enum": [
             "draft",
             "ready",
@@ -107,10 +108,12 @@
             ],
             "properties": {
               "id": {
-                "type": "string"
+                "type": "string",
+                "pattern": "\\S"
               },
               "description": {
-                "type": "string"
+                "type": "string",
+                "pattern": "\\S"
               },
               "verification": {
                 "type": "string"
@@ -122,13 +125,15 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": [
               "task_id",
               "relation"
             ],
             "properties": {
               "task_id": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^TASK-[0-9]+$"
               },
               "relation": {
                 "enum": [
@@ -160,6 +165,7 @@
             },
             "allocation": {
               "type": "object",
+              "additionalProperties": false,
               "properties": {
                 "mode": {
                   "const": "capability-based"
@@ -170,8 +176,10 @@
                 },
                 "required_capabilities": {
                   "type": "array",
+                  "uniqueItems": true,
                   "items": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "\\S"
                   }
                 },
                 "role": {
@@ -201,8 +209,11 @@
                 },
                 "write_scope": {
                   "type": "array",
+                  "uniqueItems": true,
+                  "description": "Exact writable file paths, relative to the workspace root. OpenCode requires the owning repository prefix.",
                   "items": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "\\S"
                   }
                 }
               }
@@ -267,12 +278,15 @@
         },
         "human_approval": {
           "type": "object",
+          "description": "Optional policy annotation. Human approval and acceptance are mandatory regardless of whether this object is present.",
+          "additionalProperties": false,
+          "required": ["required_before_execution", "required_before_acceptance"],
           "properties": {
             "required_before_execution": {
-              "type": "boolean"
+              "const": true
             },
             "required_before_acceptance": {
-              "type": "boolean"
+              "const": true
             }
           }
         },

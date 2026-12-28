@@ -31,7 +31,7 @@ Framework Core defines runtime-neutral policies, reusable workflows, and canonic
 
 ## Git and workspace lifecycle
 
-Git delivery is task- and feature-aware: a verified/reviewed task receives a coherent commit, parallel task branches integrate serially into a feature branch, and a feature-level PR is the default merge boundary. Merge eligibility is risk-based.
+Git delivery is task- and feature-aware: a verified/reviewed task receives a coherent commit, parallel task branches integrate serially into a feature branch, and a feature-level PR is the default merge boundary. Merge eligibility is risk-based. Mechanical delivery revalidates the accepted file hashes against the registered worktree before commit and requires the accepted base commit to remain an ancestor of HEAD. After commit, the ledger records the exact delivery commit; push and PR operations are bound to that SHA, and PR creation verifies the remote branch SHA. A PR dry-run still requires accepted status and a recorded commit, but skips remote/network checks.
 
 Managed Git worktrees have an explicit lifecycle. The orchestrator owns registration, integration coordination, cleanup eligibility, and removal. Dirty, active, unmerged, persistent, or ambiguous worktrees are retained rather than force-removed.
 
@@ -89,6 +89,8 @@ A `feature.yaml` manifest is the index connecting these artifacts and task files
 Framework Core hands execution to runtime-specific adapters through the [Runtime Adapter Contract](specifications/architecture/runtime-adapter-contract.md). The [Runtime Capability Model](specifications/architecture/runtime-capability-model.md) describes profiles; [Execution Governance](specifications/architecture/execution-governance.md) defines mandatory controls.
 
 See the [OpenCode adapter setup and limitations](adapters/opencode/README.md).
+
+For local operation or adoption in another workspace, use the [OpenCode installation and synchronization guide](adapters/opencode/README.md#install-and-synchronize). Open OpenCode at the workspace containing the installed resources. The ordinary session controls a separate Orchestrator session; approval and acceptance remain operator actions. Artifact-first planning and stage-independent external references ([Issue #9](https://github.com/dickese/agentic-development-framework/issues/9)) are implemented by the adapter: the installer ships the planning runtime (`planning.mjs`, `github-reference.mjs`), the feature and implementation-spec schemas planning loads, and the external-reference schema, so they are available as soon as the adapter is installed. See [Artifact-first planning and external references](adapters/opencode/README.md#artifact-first-planning-and-external-references-issue-9).
 
 ## Governance boundary
 

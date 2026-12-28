@@ -3,6 +3,7 @@ id: accessibility-engineering
 version: 1.0.0
 category: frontend
 purpose: Audit and remediate explicit accessibility requirements or verified accessibility barriers on user-facing interfaces.
+description: "Audit and remediate explicit accessibility requirements or verified user-facing accessibility barriers such as semantics, keyboard, focus, contrast, and motion."
 triggers: [accessibility-audit, accessibility-violation, explicit-accessibility-acceptance]
 exclusions: [backend-only, infrastructure-only, new-ui-construction-without-accessibility-audit-or-explicit-acceptance]
 prerequisites: [skill:ui-ux-design]

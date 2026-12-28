@@ -3,6 +3,7 @@ id: systematic-debugging
 version: 1.0.0
 category: implementation
 purpose: Diagnose failures from evidence, isolate root causes, and prevent recurrence.
+description: "Diagnose failures and regressions from evidence: reproduce the problem, isolate the root cause, fix it, and prevent recurrence."
 triggers: [bug-report, failing-test, runtime-error, unexpected-behavior, regression]
 exclusions: [new-feature-with-no-observed-failure]
 prerequisites: [condition:approved-task]

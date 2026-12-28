@@ -3,6 +3,7 @@ id: technical-research
 version: 1.0.0
 category: discovery
 purpose: Resolve material technical uncertainty using primary sources and concise, traceable evidence.
+description: "Resolve material technical uncertainty such as library choice, integration, version-sensitive API, or platform capability using primary sources and traceable evidence."
 triggers: [library-selection, new-dependency, new-integration, new-utility-or-abstraction, framework-specific-api-pattern, version-sensitive-implementation, platform-capability-uncertain, external-api-uncertain, architecture-claim-needs-evidence]
 exclusions: [well-understood-local-change-with-no-external-dependency]
 prerequisites: []

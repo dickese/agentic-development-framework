@@ -3,6 +3,7 @@ id: framework-operating-contract
 version: 1.0.0
 category: core
 purpose: Enforce framework authority, human ownership, task boundaries, and artifact contracts across all agent work.
+description: "Enforce framework authority, human ownership, lifecycle phase gates, task boundaries, and artifact contracts across all framework-managed work."
 triggers: [all-framework-managed-work]
 exclusions: []
 prerequisites: []
@@ -13,6 +14,7 @@ context:
   estimated_tokens: 900
 sources:
   - framework: specifications/architecture/skill-governance.md
+    concepts: [framework-authority, human-ownership, artifact-contracts]
 ---
 
 # Framework Operating Contract

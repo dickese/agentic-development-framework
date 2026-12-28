@@ -3,6 +3,7 @@ id: git-delivery
 version: 1.0.0
 category: workflow
 purpose: Apply framework Git policies for task commits, feature integration, pull requests, and risk-based merge decisions.
+description: "Apply framework Git policies for task commits, feature integration, pull requests, and risk-based merge decisions."
 triggers: [approved-implementation-task, task-ready-for-commit, feature-integration, pull-request-delivery]
 exclusions: [discussion-only, research-only]
 prerequisites: [condition:approved-task, skill:code-review]
@@ -11,7 +12,9 @@ conflicts: []
 context:
   priority: conditional
   estimated_tokens: 1500
-sources: []
+sources:
+  - framework: specifications/architecture/git-delivery.md
+    concepts: [git-delivery, task-commit, feature-integration, pull-request]
 ---
 
 # Git Delivery
