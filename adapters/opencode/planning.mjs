@@ -6,6 +6,7 @@ import { digest, dispatchLock, jsonLedger, ledger, readLocal, relativeFile, requ
 
 const taskId = /^TASK-[0-9]+$/;
 const fingerprint = /^[0-9a-f]{64}$/;
+const MAX_CHANGES = 64;
 const taskPath = (id) => `tasks/${id}.yaml`;
 const eligible = ['draft', 'ready', 'failed', 'cancelled'];
 const kinds = {
@@ -180,6 +181,8 @@ export function proposePlan(root, request) {
     const view = inspect(root, state, request);
     gate(request.basis === view.basis, 'Inputs changed; inspect again');
     const { summary, findings: inputFindings = [], changes = [], tasks = [] } = request;
+    gate(Array.isArray(changes), 'Provide a changes array');
+    gate(changes.length <= MAX_CHANGES, `Too many proposed changes: ${changes.length} (max ${MAX_CHANGES})`);
     const findings = inputFindings.map(({ kind, detail }) => ({ kind, detail }));
     gate(hasText(summary) && findings.every(({ kind, detail }) =>
       ['conflict', 'ambiguity', 'assumption', 'risk'].includes(kind) && hasText(detail)), 'Provide an analysis summary and valid findings');
@@ -306,7 +309,8 @@ export function approvePlan(root, id, { reference, mode, directoryFor }) {
       gate(eligible.includes(record.status) && ['draft', 'ready'].includes(task.status), `Cannot rebind ${node.id} in ${record.status}`);
       gate(!record.approval || record.approval.revision === revision, `Existing approval is for a different revision: ${node.id}`);
       const prior = state.proposals[state.task_plans[node.id]];
-      gate(!prior || prior.dag.find(({ id: taskID }) => taskID === node.id).revision === revision,
+      const priorNode = prior?.dag.find(({ id: taskID }) => taskID === node.id);
+      gate(!prior || priorNode?.revision === revision,
         `Propose a successor instead of rewriting ${node.id}`);
       const directory = directoryFor(task);
       const extra = task.human_approval?.required_before_execution === true || ['high', 'critical'].includes(task.verification.risk_level);

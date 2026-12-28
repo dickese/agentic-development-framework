@@ -3,12 +3,12 @@ import path from 'node:path';
 import { digest, ledger, readLocal, requireGate, taskPackage } from './artifacts.mjs';
 import { accept, approveAttemptDrift, approveTask, snapshot, taskAuthorization, workspace } from './governance.mjs';
 import { DEFAULT_PROFILE_REF, captureUi, loadProfile, runCheck, startApp, stopApp, waitReady } from './engineering.mjs';
-import { approvePlan, inspectPlanning, linkReference, observeReference, planStatus, proposePlan } from './planning.mjs';
+import { approvePlan, dismissPlan, inspectPlanning, linkReference, observeReference, planStatus, proposePlan } from './planning.mjs';
 import { readGithubIssue } from './github-reference.mjs';
 
 // Operator-only entry point. The managed profiles have no shell or write access to the ledger.
 const DEFAULT_PLANNING_APPROVAL = 'per-task';
-const USAGE = 'validate TASK-ID | approve TASK-ID <worktree> <approval-reference> | approve-drift TASK-ID <drift-token> <approval-reference> | status TASK-ID | output TASK-ID | hash TASK-ID <evidence-path> | accept TASK-ID <packet-path> | check TASK-ID <checkId> [profileRef] | start TASK-ID [profileRef] | wait-ready TASK-ID [profileRef] | capture-ui TASK-ID [profileRef] | stop TASK-ID [profileRef] | plan-inspect <JSON-path> | plan-propose <JSON-path> | plan-status <id> | plan-approve <id> <worktree> <approval-reference> | reference-observe <JSON-path> | reference-link <JSON-path> | reference-github <owner/repo> <issue-number>';
+const USAGE = 'validate TASK-ID | approve TASK-ID <worktree> <approval-reference> | approve-drift TASK-ID <drift-token> <approval-reference> | status TASK-ID | output TASK-ID | hash TASK-ID <evidence-path> | accept TASK-ID <packet-path> | check TASK-ID <checkId> [profileRef] | start TASK-ID [profileRef] | wait-ready TASK-ID [profileRef] | capture-ui TASK-ID [profileRef] | stop TASK-ID [profileRef] | plan-inspect <JSON-path> | plan-propose <JSON-path> | plan-status <id> | plan-approve <id> <worktree> <approval-reference> | plan-dismiss <id> <human-reference> | reference-observe <JSON-path> | reference-link <JSON-path> | reference-github <owner/repo> <issue-number>';
 
 function planningApproval(root) {
   let config;
@@ -122,6 +122,10 @@ try {
       });
       break;
     }
+    case 'plan-dismiss':
+      requireGate(taskId && argument?.trim(), 'USAGE', 'plan-dismiss <plan-id> <human reference>');
+      result = dismissPlan(root, taskId, { reference: argument });
+      break;
     case 'reference-observe':
       requireGate(taskId, 'USAGE', 'reference-observe <JSON-path>');
       result = observeReference(root, readJson(root, taskId));

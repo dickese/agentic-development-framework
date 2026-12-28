@@ -4,9 +4,10 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync, re
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ledger, taskPackage } from './artifacts.mjs';
+import { fileURLToPath } from 'node:url';
+import { digest, ledger, taskPackage } from './artifacts.mjs';
 import { approvePlan, awaitsPlanApproval, inspectPlanning, linkReference, observeReference, planStatus, proposePlan, referenceIdentity, taskPlan } from './planning.mjs';
-import { approveTask, prepare, taskAuthorization } from './governance.mjs';
+import { accept, approveAttemptDrift, approveTask, prepare, reconcile, snapshot, taskAuthorization } from './governance.mjs';
 
 function taskDoc(id, overrides = {}) {
   return JSON.stringify({ schema_version: '1.0', task: {
@@ -243,4 +244,110 @@ test('prepare surfaces plan staleness through taskAuthorization path', (t) => {
   assert.ok(taskPlan(f.root, 'TASK-001').stale.length > 0);
   assert.throws(() => prepare(f.root, { taskId: 'TASK-001', key: 'one', profiles: [{ id: 'test', capabilities: ['test'] }],
     directory: f.directory, parentID: 'ses_parent' }), /PLAN_STALE/);
+});
+
+test('plan-dismiss withdraws an unapproved plan and unblocks Task approval', (t) => {
+  const f = fixture(t);
+  const operator = fileURLToPath(new URL('./operator.mjs', import.meta.url));
+  const edited = taskDoc('TASK-001', { title: 'Edited in plan' });
+  const plan = propose(f.root, taskEntry, {
+    changes: [{ ...taskEntry, body: edited, reason: 'scope fix' }], tasks: ['TASK-001'] });
+  f.publish(plan);
+  assert.throws(() => approveTask(f.root, 'TASK-001', f.directory, 'legacy'), /TASK_NOT_APPROVED/);
+  const dismissed = JSON.parse(execFileSync(process.execPath, [operator, 'plan-dismiss', plan.id, 'human-dismiss'],
+    { cwd: f.root, encoding: 'utf8' }));
+  assert.deepEqual({ dismissed: dismissed.dismissed, reference: dismissed.reference },
+    { dismissed: plan.id, reference: 'human-dismiss' });
+  assert.throws(() => planStatus(f.root, plan.id), /Unknown plan/);
+  const approval = approveTask(f.root, 'TASK-001', f.directory, 'legacy-after-dismiss');
+  assert.equal(approval.plan_id, undefined);
+});
+
+test('accept with stale plan requires matching drift approval; new drift invalidates prior approval', (t) => {
+  const f = fixture(t);
+  const ref = observeReference(f.root, observation());
+  linkReference(f.root, { artifact: requirementEntry, relation: 'source', reference: ref.id, revision: ref.revision });
+  const plan = propose(f.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  const approved = approvePlan(f.root, plan.id, { reference: 'h', mode: 'plan', directoryFor: () => f.directory });
+  assert.equal(approved.approval.grants['TASK-001'].automatic, true);
+  const { attempt } = prepare(f.root, { taskId: 'TASK-001', key: 'one', profiles: [{ id: 'test', capabilities: ['test'] }],
+    directory: f.directory, parentID: 'ses_parent' });
+  assert.equal(attempt.plan_id, plan.id);
+  writeFileSync(path.join(f.directory, 'a.txt'), 'output');
+  reconcile(f.root, 'TASK-001', 'one', { id: attempt.sessionID, outcome: 'succeeded' });
+  observeReference(f.root, observation({
+    snapshot: 'rev-2', content_hash: 'b'.repeat(64), retrieved_at: '2026-12-27T00:00:00.000Z' }));
+  const drifted = taskPlan(f.root, 'TASK-001');
+  assert.ok(drifted.stale.length > 0);
+  const task = taskPackage(f.root, 'TASK-001');
+  const attemptNow = ledger(f.root, 'TASK-001').read().attempts.one;
+  const output = snapshot(f.root, task.task, attemptNow);
+  const evidence = { passed: true, path: 'execution-history/evidence.txt', hash: digest('verified') };
+  writeFileSync(path.join(f.root, evidence.path), 'verified');
+  const packet = { attemptId: attempt.id, outputRevision: output.revision, approval: 'Owner accepted fixture',
+    criteria: { 'AC-1': evidence }, checks: {}, review: { ...evidence, sessionID: 'ses_reviewer' } };
+  const store = ledger(f.root, 'TASK-001');
+  store.update((record) => {
+    record.attempts.one.review = { status: 'succeeded', outputRevision: output.revision, sessionID: 'ses_reviewer' };
+  });
+  assert.throws(() => accept(f.root, 'TASK-001', packet), /PLAN_STALE/);
+  assert.equal(approveAttemptDrift(f.root, 'TASK-001', drifted.drift_token, 'human-drift-1').reference, 'human-drift-1');
+  observeReference(f.root, observation({
+    snapshot: 'rev-3', content_hash: 'c'.repeat(64), retrieved_at: '2026-12-28T00:00:00.000Z' }));
+  const next = taskPlan(f.root, 'TASK-001');
+  assert.notEqual(next.drift_token, drifted.drift_token);
+  assert.throws(() => approveAttemptDrift(f.root, 'TASK-001', drifted.drift_token, 'stale-token'), /PLAN_STALE/);
+  assert.throws(() => accept(f.root, 'TASK-001', packet), /PLAN_STALE/);
+  approveAttemptDrift(f.root, 'TASK-001', next.drift_token, 'human-drift-2');
+  const acceptance = accept(f.root, 'TASK-001', packet);
+  assert.equal(acceptance.plan_id, plan.id);
+  assert.ok(acceptance.plan_drift_reasons.length > 0);
+  assert.equal(store.read().status, 'done');
+});
+
+test('plan mode never auto-approves high-risk Tasks: approveTask is required before prepare', (t) => {
+  const f = fixture(t);
+  const highBody = taskDoc('TASK-002', { verification: { profile: 'high', risk_level: 'high', required: [] } });
+  const plan = propose(f.root, requirementEntry, {
+    changes: [{ kind: 'task', id: 'TASK-002', path: 'tasks/TASK-002.yaml', body: highBody, reason: 'high risk' }],
+    tasks: ['TASK-002'] });
+  const approved = approvePlan(f.root, plan.id, { reference: 'h', mode: 'plan', directoryFor: () => f.directory });
+  assert.equal(approved.approval.grants['TASK-002'].automatic, false);
+  f.publish(approved);
+  const request = { taskId: 'TASK-002', key: 'one', profiles: [{ id: 'agent-heavy', capabilities: ['test'] }],
+    directory: f.directory, parentID: 'ses_parent' };
+  assert.throws(() => prepare(f.root, request), /TASK_NOT_APPROVED/);
+  const approval = approveTask(f.root, 'TASK-002', f.directory, 'human-high');
+  assert.equal(approval.plan_id, plan.id);
+  assert.equal(prepare(f.root, request).attempt.plan_id, plan.id);
+});
+
+test('evidence-relation links are excluded from planning basis and plan drift', (t) => {
+  const f = fixture(t);
+  const ref = observeReference(f.root, observation());
+  const before = inspectPlanning(f.root, { entry: requirementEntry });
+  linkReference(f.root, { artifact: requirementEntry, relation: 'evidence', reference: ref.id, revision: ref.revision });
+  const after = inspectPlanning(f.root, { entry: requirementEntry });
+  assert.equal(after.basis, before.basis);
+  assert.deepEqual(after.links, []);
+  assert.equal(after.evidence.length, 1);
+  const plan = propose(f.root, requirementEntry, { tasks: ['TASK-001'], view: { context: [taskEntry] } });
+  assert.deepEqual(plan.links, []);
+  assert.deepEqual(plan.references, []);
+  const approved = approvePlan(f.root, plan.id, { reference: 'h', mode: 'per-task', directoryFor: () => f.directory });
+  f.publish(approved);
+  observeReference(f.root, observation({
+    snapshot: 'rev-2', content_hash: 'b'.repeat(64), retrieved_at: '2026-12-27T00:00:00.000Z' }));
+  const planState = taskPlan(f.root, 'TASK-001');
+  assert.deepEqual(planState.stale, []);
+  assert.equal(planState.drift_token, null);
+});
+
+test('propose rejects an oversized changes array', (t) => {
+  const f = fixture(t);
+  const view = inspectPlanning(f.root, { entry: requirementEntry });
+  const changes = Array.from({ length: 65 }, (_, i) => ({ kind: 'requirement', id: `FR-${100 + i}`,
+    path: `project-docs/requirements/FR-${100 + i}.md`, body: '# x', reason: 'x' }));
+  assert.throws(() => proposePlan(f.root, { entry: requirementEntry, basis: view.basis, summary: 'Too many',
+    findings: [], changes, tasks: [] }), /Too many proposed changes/);
 });
